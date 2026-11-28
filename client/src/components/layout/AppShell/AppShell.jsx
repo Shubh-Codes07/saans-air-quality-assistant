@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate, useParams, Link } from 'react-router-dom';
 import ThemeToggle from '../../ThemeToggle/ThemeToggle';
-import { SkipToContent, Button } from '../../ui';
+import { SkipToContent, Button, Skeleton } from '../../ui';
 import { useAuth } from '../../../context/AuthContext';
+import { useHousehold, MAX_HOUSEHOLDS } from '../../../context/HouseholdContext';
 import styles from './AppShell.module.css';
 
 export default function AppShell() {
   const { householdId } = useParams();
   const navigate = useNavigate();
   const { user, isGuest, signOut } = useAuth();
+  const { households, loading, error, canAddHousehold, refreshHouseholds } = useHousehold();
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
   const handleSignOut = async () => {
@@ -17,6 +19,19 @@ export default function AppShell() {
       navigate('/login');
     } catch (err) {
       console.error('[SIGN OUT ERROR]:', err);
+    }
+  };
+
+  const handleHouseholdSwitch = (e) => {
+    const val = e.target.value;
+    if (val === 'new') {
+      if (canAddHousehold) {
+        navigate('/setup');
+      }
+      return;
+    }
+    if (val && val !== householdId) {
+      navigate(`/dashboard/${val}/today`);
     }
   };
 
@@ -34,6 +49,41 @@ export default function AppShell() {
   const bottomLinkClass = ({ isActive }) =>
     `${styles.bottomLink} ${isActive ? styles['bottomLink--active'] : ''}`;
 
+  const renderSwitcher = (selectId) => (
+    <div className={styles.householdSwitcherWrapper}>
+      <label htmlFor={selectId} className={styles.householdLabel}>
+        Household
+      </label>
+      <select
+        id={selectId}
+        className={styles.householdSelect}
+        value={householdId || ''}
+        onChange={handleHouseholdSwitch}
+        aria-label="Select household"
+      >
+        {households.map((hh) => (
+          <option key={hh.id} value={hh.id}>
+            {hh.city_name}
+            {hh.country ? `, ${hh.country}` : ''}
+          </option>
+        ))}
+        {canAddHousehold && <option value="new">+ Add household</option>}
+      </select>
+      <div className={styles.householdActions}>
+        {householdId && (
+          <Link to={`/setup?edit=${householdId}`} className={styles.setupLink}>
+            Edit household
+          </Link>
+        )}
+        {!canAddHousehold && (
+          <span className={styles.limitNote}>
+            Max {MAX_HOUSEHOLDS} households reached
+          </span>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <>
       <SkipToContent />
@@ -49,12 +99,7 @@ export default function AppShell() {
             </Link>
           </div>
 
-          <div className={styles.householdSwitcherWrapper}>
-            <span className={styles.householdLabel}>Household</span>
-            <Link to="/setup" className={styles.setupLink}>
-              + Configure household
-            </Link>
-          </div>
+          {renderSwitcher('household-switcher-desktop')}
 
           <nav className={styles.nav} aria-label="Dashboard sections">
             {navItems.map((item) => (
@@ -117,9 +162,7 @@ export default function AppShell() {
                 </Button>
               </div>
             </div>
-            <Link to="/setup" className={styles.setupLink}>
-              + Configure household
-            </Link>
+            {renderSwitcher('household-switcher-mobile')}
           </div>
 
           {/* Slim, Dismissible Guest Banner */}
@@ -146,7 +189,27 @@ export default function AppShell() {
             </div>
           )}
 
-          <Outlet />
+          {loading ? (
+            <div
+              style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}
+              aria-busy="true"
+              aria-label="Loading household"
+            >
+              <Skeleton variant="title" />
+              <Skeleton variant="card" height="140px" />
+              <Skeleton variant="card" height="180px" />
+            </div>
+          ) : error ? (
+            <div className={styles.errorBox} role="alert">
+              <h2>Unable to load households</h2>
+              <p>{error}</p>
+              <Button variant="danger" size="sm" onClick={refreshHouseholds}>
+                Retry
+              </Button>
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </main>
 
         {/* Mobile Bottom Tab Bar */}

@@ -1,0 +1,329 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.headerRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.mutedText {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.errorText {
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+.actionRow {
+  margin-top: var(--space-4);
+}
+
+.sectionTitle {
+  font-size: var(--text-xl);
+  margin-bottom: var(--space-3);
+}
+
+/* Hero Card */
+.heroCard {
+  border-width: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.heroTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.aqiBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.aqiLabel {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.aqiValueRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.aqiNumber {
+  font-family: var(--font-heading);
+  font-size: 3rem;
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+.bandBadge,
+.riskBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  border: 1px solid currentColor;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.heroMeaning {
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+}
+
+.heroReason {
+  font-size: var(--text-sm);
+}
+
+/* Pollutant Grid */
+.pollutantGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+}
+
+@media (min-width: 640px) {
+  .pollutantGrid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.pollutantCard {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pollutantCard--dominant {
+  border: 2px solid var(--color-primary);
+  background: var(--color-bg-alt);
+}
+
+.pollutantHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pollutantName {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+}
+
+.dominantTag {
+  font-size: 11px;
+  font-weight: var(--weight-bold);
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-full);
+  padding: 1px 8px;
+}
+
+.pollutantValue {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+}
+
+.pollutantUnit {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
+  color: var(--color-text-muted);
+}
+
+/* 24-hour Forecast Strip */
+.forecastStrip {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+}
+
+.forecastBarBtn {
+  flex: 0 0 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-1);
+  cursor: pointer;
+}
+
+.forecastBarBtn--selected {
+  border-color: var(--color-primary);
+  background: var(--color-bg-alt);
+}
+
+.barAqiText {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.barTrack {
+  width: 28px;
+  height: 92px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.barFill {
+  width: 100%;
+  border-radius: var(--radius-sm);
+  border: 1px solid;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+.barSymbol {
+  font-size: 10px;
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+.barTimeLabel {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.nowTag {
+  font-size: 10px;
+  font-weight: var(--weight-bold);
+  color: var(--color-primary);
+}
+
+.selectedHourStatus {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+}
+
+/* Best and Worst Times */
+.windowsGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .windowsGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.windowCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.windowTitle {
+  font-size: var(--text-lg);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.windowSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.windowSubLabel {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  color: var(--color-success);
+  text-transform: uppercase;
+}
+
+.avoidSubLabel {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  color: var(--color-danger);
+  text-transform: uppercase;
+}
+
+.windowList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.noSafeText {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+/* Footer */
+.todayFooter {
+  padding: var(--space-4);
+  background: var(--color-bg-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sourceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.sourceText {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.disclaimer {
+  font-size: var(--text-xs);
+  color: var(--color-text);
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+}
+

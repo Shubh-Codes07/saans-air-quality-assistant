@@ -1,42 +1,24 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { apiFetch } from '../lib/api';
+import { useHousehold } from '../context/HouseholdContext';
 import { Skeleton } from '../components/ui';
 
 /**
  * /dashboard redirector:
- * Fetches user's households, redirecting to their latest household's Today view,
- * or to /setup if no households exist yet.
+ * Redirects to the user's latest household's Today view, or to /setup if none exist yet.
  */
 export default function DashboardRedirect() {
   const navigate = useNavigate();
+  const { households, loading, error } = useHousehold();
 
   useEffect(() => {
-    let isMounted = true;
-
-    async function checkHouseholds() {
-      try {
-        const res = await apiFetch('/households');
-        if (!isMounted) return;
-
-        const households = res.data || [];
-        if (households.length > 0) {
-          navigate(`/dashboard/${households[0].id}/today`, { replace: true });
-        } else {
-          navigate('/setup', { replace: true });
-        }
-      } catch {
-        if (!isMounted) return;
-        navigate('/setup', { replace: true });
-      }
+    if (loading) return;
+    if (!error && households.length > 0) {
+      navigate(`/dashboard/${households[0].id}/today`, { replace: true });
+    } else {
+      navigate('/setup', { replace: true });
     }
-
-    checkHouseholds();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [navigate]);
+  }, [households, loading, error, navigate]);
 
   return (
     <div

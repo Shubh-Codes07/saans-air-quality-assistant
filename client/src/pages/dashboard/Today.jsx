@@ -1,18 +1,408 @@
-import { Card } from '../../components/ui';
+import { useState, useEffect, useCallback } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { classifyAqi } from '@shared/airRules';
+import { apiFetch } from '../../lib/api';
+import { AQI_BANDS } from '../../lib/aqiBands';
+import { formatHourLabel12h, formatWindowRange, formatFetchedAt } from '../../lib/dateFormat';
+import { Card, Button, Skeleton, VisuallyHidden } from '../../components/ui';
+import styles from './Today.module.css';
+
+const POLLUTANT_LIST = [
+  { key: 'pm2_5', label: 'PM2.5', unit: 'µg/m³' },
+  { key: 'pm10', label: 'PM10', unit: 'µg/m³' },
+  { key: 'no2', label: 'NO₂', unit: 'µg/m³' },
+  { key: 'so2', label: 'SO₂', unit: 'µg/m³' },
+  { key: 'co', label: 'CO', unit: 'µg/m³' },
+  { key: 'o3', label: 'O₃', unit: 'µg/m³' },
+];
+
+const ACTIVITY_CARDS = [
+  { key: 'outdoor_exercise', title: 'Outdoor exercise', icon: '🏃' },
+  { key: 'commute', title: 'Commute', icon: '🚆' },
+  { key: 'kids_outdoor_play', title: "Kids' outdoor play", icon: '🪁' },
+  { key: 'ventilation', title: 'Ventilating your home', icon: '🪟' },
+];
+
+const RISK_META = {
+  low: { label: 'Low Risk', symbol: '✓' },
+  moderate: { label: 'Moderate Risk', symbol: '○' },
+  high: { label: 'High Risk', symbol: '▲' },
+  severe: { label: 'Severe Risk', symbol: '⚠' },
+};
+
+function getBandMeta(aqi) {
+  const cls = classifyAqi(aqi);
+  return {
+    ...cls,
+    ui: AQI_BANDS[cls.band] || {
+      key: 'unknown',
+      label: cls.label,
+      icon: '⚪',
+      symbol: '?',
+      fgVar: '--color-text',
+      bgVar: '--color-bg-alt',
+      borderVar: '--color-border',
+    },
+  };
+}
 
 export default function Today() {
+  const { householdId } = useParams();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState('');
+  const [selectedHourIdx, setSelectedHourIdx] = useState(0);
+
+  const loadToday = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    setNotFound(false);
+    try {
+      const res = await apiFetch(`/households/${householdId}/today`);
+      setData(res.data);
+      setSelectedHourIdx(0);
+    } catch (err) {
+      if (err.status === 404) {
+        setNotFound(true);
+      } else {
+        setError(err.message || 'Unable to load today’s air quality.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [householdId]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadToday();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadToday]);
+
+  useEffect(() => {
+    const city = data?.household?.city_name;
+    document.title = city ? `Today's Air — ${city} — Saans` : "Today's Air — Saans";
+  }, [data?.household?.city_name]);
+
+  if (loading) {
+    return (
+      <section aria-busy="true" aria-label="Loading today's air quality" className={styles.stack}>
+        <Skeleton variant="title" />
+        <Skeleton variant="card" height="170px" />
+        <Skeleton variant="card" height="140px" />
+        <Skeleton variant="card" height="180px" />
+      </section>
+    );
+  }
+
+  if (notFound) {
+    return (
+      <section className={styles.stack} aria-labelledby="not-found-heading">
+        <h1 id="not-found-heading">Household not found</h1>
+        <Card>
+          <p className={styles.mutedText}>
+            We couldn&apos;t find this household under your account.
+          </p>
+          <div className={styles.actionRow}>
+            <Link to="/setup">
+              <Button variant="primary">Set up a household</Button>
+            </Link>
+          </div>
+        </Card>
+      </section>
+    );
+  }
+
+  if (error) {
+    return (
+      <section className={styles.stack} aria-labelledby="error-heading">
+        <h1 id="error-heading">Unable to load today&apos;s air</h1>
+        <Card>
+          <p className={styles.errorText} role="alert">
+            {error}
+          </p>
+          <div className={styles.actionRow}>
+            <Button variant="primary" onClick={loadToday}>
+              Retry
+            </Button>
+          </div>
+        </Card>
+      </section>
+    );
+  }
+
+  const { household, air, summary, windows } = data || {};
+
+  if (!air || air.available === false) {
+    return (
+      <section className={styles.stack} aria-labelledby="unavailable-heading">
+        <h1 id="unavailable-heading">
+          {household?.city_name ? `${household.city_name} — Air Data Unavailable` : 'Air Data Unavailable'}
+        </h1>
+        <Card>
+          <p className={styles.mutedText} role="status">
+            {air?.message || 'Live air quality data is temporarily unavailable.'}
+          </p>
+          <div className={styles.actionRow}>
+            <Button variant="primary" onClick={loadToday}>
+              Retry
+            </Button>
+          </div>
+        </Card>
+      </section>
+    );
+  }
+
+  const currentBand = getBandMeta(air.current?.aqi);
+  const riskMeta = RISK_META[summary?.riskLevel] || RISK_META.moderate;
+  const domKey = summary?.dominantPollutant?.key;
+  const hourly = air.hourly || [];
+  const maxHourlyAqi = Math.max(100, ...hourly.map((h) => Number(h.aqi) || 0));
+  const selectedHour = hourly[selectedHourIdx] || null;
+  const selectedHourBand = selectedHour ? getBandMeta(selectedHour.aqi) : null;
+
   return (
-    <section aria-labelledby="today-heading">
-      <h1 id="today-heading" style={{ marginBottom: 'var(--space-4)' }}>
-        Today&apos;s Air &amp; Safe Windows
-      </h1>
-      <Card>
-        <p style={{ color: 'var(--color-text-muted)' }}>
-          Live air quality summary, safe vs. avoid time windows, and immediate protective actions
-          will appear here.
-        </p>
+    <section className={styles.stack} aria-labelledby="today-heading">
+      <div className={styles.headerRow}>
+        <div>
+          <h1 id="today-heading">
+            Today in {household?.city_name}
+            {household?.country ? `, ${household.country}` : ''}
+          </h1>
+          <p className={styles.mutedText}>
+            Personalized for a {summary?.sensitivity || 'standard'} household
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={loadToday}>
+          Refresh
+        </Button>
+      </div>
+
+      {/* Hero AQI & Household Risk Card */}
+      <Card
+        className={styles.heroCard}
+        style={{
+          backgroundColor: `var(${currentBand.ui.bgVar})`,
+          borderColor: `var(${currentBand.ui.borderVar})`,
+          color: `var(${currentBand.ui.fgVar})`,
+        }}
+      >
+        <div className={styles.heroTop}>
+          <div className={styles.aqiBlock}>
+            <span className={styles.aqiLabel}>Current US AQI</span>
+            <div className={styles.aqiValueRow}>
+              <span className={styles.aqiNumber}>
+                {air.current?.aqi !== null && air.current?.aqi !== undefined
+                  ? Math.round(air.current.aqi)
+                  : '—'}
+              </span>
+              <span className={styles.bandBadge}>
+                <span aria-hidden="true">{currentBand.ui.icon}</span>
+                <span>{currentBand.label}</span>
+              </span>
+            </div>
+          </div>
+
+          <div className={styles.riskBadge}>
+            <span aria-hidden="true">{riskMeta.symbol}</span>
+            <span>Household: {riskMeta.label}</span>
+          </div>
+        </div>
+
+        <p className={styles.heroMeaning}>{currentBand.meaning}</p>
+        {summary?.reason && <p className={styles.heroReason}>{summary.reason}</p>}
       </Card>
+
+      {/* Right Now Pollutant Grid */}
+      <section aria-labelledby="pollutants-heading">
+        <h2 id="pollutants-heading" className={styles.sectionTitle}>
+          Right now
+        </h2>
+        <div className={styles.pollutantGrid}>
+          {POLLUTANT_LIST.map((p) => {
+            const rawVal = air.current?.[p.key];
+            const isDominant = domKey === p.key;
+            return (
+              <div
+                key={p.key}
+                className={`${styles.pollutantCard} ${isDominant ? styles['pollutantCard--dominant'] : ''}`}
+              >
+                <div className={styles.pollutantHeader}>
+                  <span className={styles.pollutantName}>{p.label}</span>
+                  {isDominant && <span className={styles.dominantTag}>Primary driver</span>}
+                </div>
+                <div className={styles.pollutantValue}>
+                  {rawVal !== null && rawVal !== undefined ? rawVal : '—'}{' '}
+                  <span className={styles.pollutantUnit}>{p.unit}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 24-Hour Forecast Strip */}
+      <section aria-labelledby="forecast-heading">
+        <h2 id="forecast-heading" className={styles.sectionTitle}>
+          Next 24 hours
+        </h2>
+        <Card>
+          <div
+            className={styles.forecastStrip}
+            role="group"
+            aria-label="24-hour AQI forecast bars"
+          >
+            {hourly.map((hr, idx) => {
+              const band = getBandMeta(hr.aqi);
+              const hour12 = formatHourLabel12h(hr.time);
+              const numericAqi = hr.aqi !== null && hr.aqi !== undefined ? Math.round(hr.aqi) : null;
+              const heightPct =
+                numericAqi !== null ? Math.max(18, Math.round((numericAqi / maxHourlyAqi) * 100)) : 12;
+              const isCurrent = idx === 0;
+              const isSelected = idx === selectedHourIdx;
+
+              return (
+                <button
+                  key={hr.time}
+                  type="button"
+                  className={`${styles.forecastBarBtn} ${isSelected ? styles['forecastBarBtn--selected'] : ''}`}
+                  onClick={() => setSelectedHourIdx(idx)}
+                  onFocus={() => setSelectedHourIdx(idx)}
+                  aria-label={`${hour12}${isCurrent ? ' (current hour)' : ''}, AQI ${numericAqi ?? 'unavailable'}, ${band.label}`}
+                >
+                  <span className={styles.barAqiText}>{numericAqi ?? '—'}</span>
+                  <span className={styles.barTrack}>
+                    <span
+                      className={styles.barFill}
+                      style={{
+                        height: `${heightPct}%`,
+                        backgroundColor: `var(${band.ui.bgVar})`,
+                        borderColor: `var(${band.ui.borderVar})`,
+                        color: `var(${band.ui.fgVar})`,
+                      }}
+                    >
+                      <span aria-hidden="true" className={styles.barSymbol}>
+                        {band.ui.symbol}
+                      </span>
+                    </span>
+                  </span>
+                  <span className={styles.barTimeLabel}>
+                    {hour12}
+                    {isCurrent && <span className={styles.nowTag}>Now</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedHour && selectedHourBand && (
+            <p className={styles.selectedHourStatus} role="status">
+              <strong>{formatHourLabel12h(selectedHour.time)}</strong>
+              {selectedHourIdx === 0 ? ' (Current hour)' : ''}: US AQI{' '}
+              <strong>{selectedHour.aqi !== null ? Math.round(selectedHour.aqi) : 'Unavailable'}</strong>{' '}
+              — {selectedHourBand.label} ({selectedHourBand.ui.symbol})
+            </p>
+          )}
+
+          {/* Accessible table alternative for screen readers */}
+          <VisuallyHidden as="div">
+            <table>
+              <caption>24-hour hourly air quality forecast</caption>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>US AQI</th>
+                  <th>Category</th>
+                </tr>
+              </thead>
+              <tbody>
+                {hourly.map((hr) => {
+                  const band = getBandMeta(hr.aqi);
+                  return (
+                    <tr key={hr.time}>
+                      <td>{formatHourLabel12h(hr.time)}</td>
+                      <td>{hr.aqi !== null && hr.aqi !== undefined ? Math.round(hr.aqi) : 'Unavailable'}</td>
+                      <td>{band.label}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </VisuallyHidden>
+        </Card>
+      </section>
+
+      {/* Best and Worst Times */}
+      <section aria-labelledby="windows-heading">
+        <h2 id="windows-heading" className={styles.sectionTitle}>
+          Best and worst times today
+        </h2>
+        <div className={styles.windowsGrid}>
+          {ACTIVITY_CARDS.map((act) => {
+            const win = windows?.[act.key];
+            return (
+              <Card key={act.key} className={styles.windowCard}>
+                <h3 className={styles.windowTitle}>
+                  <span aria-hidden="true">{act.icon}</span> {act.title}
+                </h3>
+
+                {win?.hasSafeWindow ? (
+                  <div className={styles.windowSection}>
+                    <span className={styles.windowSubLabel}>Best time(s):</span>
+                    <ul className={styles.windowList}>
+                      {win.safeWindows.slice(0, 2).map((w) => (
+                        <li key={`${w.startTime}-${w.endTime}`}>
+                          <strong>{formatWindowRange(w.startLabel, w.endLabel)}</strong> (avg AQI{' '}
+                          {w.avgAqi})
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className={styles.noSafeText} role="status">
+                    {win?.message || 'No safe window today under your household thresholds.'}
+                  </p>
+                )}
+
+                {win?.avoidWindows?.length > 0 && (
+                  <div className={styles.windowSection}>
+                    <span className={styles.avoidSubLabel}>Hours to avoid:</span>
+                    <ul className={styles.windowList}>
+                      {win.avoidWindows.slice(0, 2).map((w) => (
+                        <li key={`${w.startTime}-${w.endTime}`}>
+                          {formatWindowRange(w.startLabel, w.endLabel)} (avg AQI {w.avgAqi})
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Footer: Data Source, Timestamp, Refresh, Medical Disclaimer */}
+      <footer className={styles.todayFooter}>
+        <div className={styles.sourceRow}>
+          <p className={styles.sourceText}>
+            <strong>Source:</strong> Open-Meteo, modeled estimate, US AQI scale; may differ from
+            local monitoring stations (such as CPCB). Updated{' '}
+            {formatFetchedAt(air.fetchedAt, household?.timezone)}.
+          </p>
+          <Button variant="outline" size="sm" onClick={loadToday}>
+            Refresh data
+          </Button>
+        </div>
+        <p className={styles.disclaimer} role="note">
+          General environmental information, not medical advice. Never change prescribed medication
+          based on app guidance; consult a doctor if anyone experiences breathing symptoms.
+        </p>
+      </footer>
     </section>
   );
 }
-
