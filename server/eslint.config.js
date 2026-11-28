@@ -19,6 +19,7 @@ export default [
         Buffer: 'readonly',
         fetch: 'readonly',
         URL: 'readonly',
+        URLSearchParams: 'readonly',
         Response: 'readonly',
         Request: 'readonly',
         Headers: 'readonly',

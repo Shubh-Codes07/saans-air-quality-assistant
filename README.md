@@ -86,6 +86,26 @@ npm test
 npm run build
 ```
 
+## API Endpoints
+
+All endpoints below require `Authorization: Bearer <supabase_access_token>` unless noted otherwise.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/health` | Public service health check |
+| `GET` | `/api/geo/search?q=...` | Search cities via Open-Meteo Geocoding API (up to 5 results) |
+| `POST` | `/api/households` | Create a household (max 3 per user) |
+| `GET` | `/api/households` | List authenticated user's households |
+| `GET` | `/api/households/:id` | Get a single owned household |
+| `PATCH` | `/api/households/:id` | Update an owned household |
+| `DELETE` | `/api/households/:id` | Delete an owned household |
+| `POST` | `/api/households/:id/regenerate-share-token` | Rotate cryptographic share token |
+| `GET` | `/api/households/:id/today` | Live Open-Meteo air data (24h), deterministic risk summary, and safe/avoid windows |
+
+### Air Quality Data Note
+
+Air quality readings and 48-hour forecasts are fetched server-side from the **Open-Meteo Air Quality API** with a 15-minute coordinate-rounded cache and 8-second timeout. Values are **modeled estimates on the US AQI scale** and may differ from local ground monitoring stations such as CPCB.
+
 ## Project Structure
 
 ```

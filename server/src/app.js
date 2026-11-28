@@ -4,6 +4,8 @@ import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { env } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { geoRouter } from './routes/geo.js';
+import { householdsRouter } from './routes/households.js';
 
 export const app = express();
 
@@ -63,6 +65,10 @@ app.get('/api/health', (_req, res) => {
     uptime: process.uptime(),
   });
 });
+
+// API routes
+app.use('/api/geo', geoRouter);
+app.use('/api/households', householdsRouter);
 
 // 404 handler for undefined routes
 app.use((req, res) => {
