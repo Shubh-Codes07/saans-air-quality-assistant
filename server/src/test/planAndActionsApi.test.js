@@ -1,0 +1,320 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import request from 'supertest';
+import { app } from '../app.js';
+import { supabaseAdmin } from '../lib/supabase.js';
+import { env } from '../config/env.js';
+import { clearAirQualityCache } from '../services/airDataService.js';
+import { ACTION_CATALOG_BY_KEY } from '../../../shared/actionCatalog.js';
+
+const HH_ID = '11111111-1111-4111-8111-111111111111';
+
+const sampleHousehold = {
+  id: HH_ID,
+  owner_id: 'owner-1',
+  city_name: 'Delhi',
+  country: 'India',
+  latitude: 28.65,
+  longitude: 77.23,
+  timezone: 'Asia/Kolkata',
+  has_children: true,
+  has_elderly: false,
+  has_breathing_sensitivity: false,
+  commute_mode: 'public_transport',
+  cooking_fuel: 'png',
+  heating_method: 'none',
+  has_air_purifier: false,
+  home_type: 'apartment',
+  preferred_language: 'en',
+};
+
+function mockOpenMeteoFetch() {
+  const times = Array.from({ length: 24 }, (_, i) => `2026-11-29T${String(i).padStart(2, '0')}:00`);
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({
+      timezone: 'Asia/Kolkata',
+      current: { time: '2026-11-29T09:00', pm2_5: 80, us_aqi: 165 },
+      hourly: {
+        time: times,
+        pm2_5: times.map(() => 75),
+        us_aqi: times.map(() => 165),
+      },
+    }),
+  };
+}
+
+function mockGeminiResponse(payloadObj) {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(payloadObj) }] } }],
+    }),
+  };
+}
+
+describe('Plan & Actions APIs', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    clearAirQualityCache();
+    env.GEMINI_API_KEY = 'test-gemini-key';
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(supabaseAdmin.auth, 'getUser').mockResolvedValue({
+      data: { user: { id: 'owner-1' } },
+      error: null,
+    });
+  });
+
+  it('generates plan via Gemini, drops unknown keys, and preserves catalog impact numbers', async () => {
+    vi.spyOn(supabaseAdmin, 'from').mockImplementation((table) => {
+      if (table === 'aq_households') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: sampleHousehold, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'aq_plans') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                eq: vi.fn().mockReturnValue({
+                  maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+                }),
+              }),
+            }),
+          }),
+          upsert: vi.fn().mockImplementation((row) => ({
+            select: vi.fn().mockReturnValue({
+              single: vi.fn().mockResolvedValue({ data: row, error: null }),
+            }),
+          })),
+        };
+      }
+      return {};
+    });
+
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(mockOpenMeteoFetch())
+      .mockResolvedValueOnce(
+        mockGeminiResponse({
+          headline: 'Tailored Delhi Smog Plan',
+          summary: 'High smog today in Delhi.',
+          top_3_keys: ['wear_n95_respirator', 'invented_key'],
+          items: [
+            {
+              key: 'wear_n95_respirator',
+              title: 'Wear an N95 mask outside',
+              action: 'Use a snug N95 mask on your metro walk.',
+              why_it_helps: 'Filters fine PM2.5.',
+              personal_note: 'Keep a spare in your bag.',
+            },
+            {
+              key: 'invented_key_should_be_dropped',
+              title: 'Fake item',
+              action: 'Fake',
+              why_it_helps: 'Fake',
+            },
+          ],
+        }),
+      );
+
+    const res = await request(app)
+      .post(`/api/households/${HH_ID}/plan`)
+      .set('Authorization', 'Bearer valid')
+      .send({ language: 'en' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.source).toBe('gemini');
+    expect(res.body.data.headline).toBe('Tailored Delhi Smog Plan');
+    expect(res.body.data.top_3_keys).not.toContain('invented_key');
+
+    const n95Item = res.body.data.routines.find((i) => i.key === 'wear_n95_respirator');
+    expect(n95Item.title).toBe('Wear an N95 mask outside');
+    expect(n95Item.impact).toEqual(ACTION_CATALOG_BY_KEY.wear_n95_respirator.impact);
+  });
+
+  it('rejects banned medical or cloth-mask claims from Gemini and falls back cleanly', async () => {
+    vi.spyOn(supabaseAdmin, 'from').mockImplementation((table) => {
+      if (table === 'aq_households') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: sampleHousehold, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+              }),
+            }),
+          }),
+        }),
+        upsert: vi.fn().mockImplementation((row) => ({
+          select: vi.fn().mockReturnValue({
+            single: vi.fn().mockResolvedValue({ data: row, error: null }),
+          }),
+        })),
+      };
+    });
+
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(mockOpenMeteoFetch())
+      .mockResolvedValueOnce(
+        mockGeminiResponse({
+          headline: 'Unsafe advice',
+          summary: 'You can stop your asthma medication today.',
+          top_3_keys: ['wear_n95_respirator'],
+          items: [
+            {
+              key: 'wear_n95_respirator',
+              title: 'Cloth mask',
+              action: 'A cloth mask protects against PM2.5.',
+              why_it_helps: 'Stops all smoke.',
+            },
+          ],
+        }),
+      );
+
+    const res = await request(app)
+      .post(`/api/households/${HH_ID}/plan`)
+      .set('Authorization', 'Bearer valid')
+      .send({ language: 'hi' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.source).toBe('fallback');
+    expect(res.body.data.language_note).toMatch(/English/i);
+  });
+
+  it('returns cached plan under 3 hours unless force=true', async () => {
+    const cachedPlan = {
+      plan: { headline: 'Cached Headline', summary: 'Cached', top_3_keys: [], routines: [], indoor: [], swaps: [] },
+      source: 'gemini',
+      created_at: new Date().toISOString(),
+      plan_date: '2026-11-29',
+      preferred_language: 'en',
+    };
+
+    vi.spyOn(supabaseAdmin, 'from').mockImplementation((table) => {
+      if (table === 'aq_households') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: sampleHousehold, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: cachedPlan, error: null }),
+              }),
+            }),
+          }),
+        }),
+      };
+    });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    const res = await request(app)
+      .post(`/api/households/${HH_ID}/plan`)
+      .set('Authorization', 'Bearer valid')
+      .send({ language: 'en', force: false });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.headline).toBe('Cached Headline');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('validates action_key on POST /actions and handles GET/DELETE /actions', async () => {
+    vi.spyOn(supabaseAdmin, 'from').mockImplementation((table) => {
+      if (table === 'aq_households') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: sampleHousehold, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+              }),
+            }),
+            gte: vi.fn().mockReturnValue({
+              order: vi.fn().mockResolvedValue({
+                data: [{ action_key: 'wet_mop_damp_dust', completed_on: '2026-11-29' }],
+                error: null,
+              }),
+            }),
+          }),
+        }),
+        insert: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnValue({
+            single: vi.fn().mockResolvedValue({
+              data: { id: 'act-1', action_key: 'wet_mop_damp_dust', completed_on: '2026-11-29' },
+              error: null,
+            }),
+          }),
+        }),
+        delete: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockResolvedValue({ error: null }),
+            }),
+          }),
+        }),
+      };
+    });
+
+    const badRes = await request(app)
+      .post(`/api/households/${HH_ID}/actions`)
+      .set('Authorization', 'Bearer valid')
+      .send({ action_key: 'not_a_real_key' });
+    expect(badRes.status).toBe(400);
+
+    const okRes = await request(app)
+      .post(`/api/households/${HH_ID}/actions`)
+      .set('Authorization', 'Bearer valid')
+      .send({ action_key: 'wet_mop_damp_dust' });
+    expect(okRes.status).toBe(201);
+
+    const getRes = await request(app)
+      .get(`/api/households/${HH_ID}/actions?days=7`)
+      .set('Authorization', 'Bearer valid');
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.data.dates['2026-11-29']).toContain('wet_mop_damp_dust');
+
+    const delRes = await request(app)
+      .delete(`/api/households/${HH_ID}/actions/wet_mop_damp_dust`)
+      .set('Authorization', 'Bearer valid');
+    expect(delRes.status).toBe(200);
+  });
+});
+

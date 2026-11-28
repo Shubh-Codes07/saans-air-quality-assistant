@@ -1,18 +1,11 @@
-import { Card } from '../../components/ui';
+import PlanCategoryView from '../../components/PlanCategoryView/PlanCategoryView';
 
 export default function Swaps() {
   return (
-    <section aria-labelledby="swaps-heading">
-      <h1 id="swaps-heading" style={{ marginBottom: 'var(--space-4)' }}>
-        Sustainable Alternatives &amp; Swaps
-      </h1>
-      <Card>
-        <p style={{ color: 'var(--color-text-muted)' }}>
-          Realistic commute and fuel alternatives with estimated cost and emissions impact will
-          appear here.
-        </p>
-      </Card>
-    </section>
+    <PlanCategoryView
+      category="swaps"
+      pageTitle="Sustainable Alternatives & Swaps"
+      pageSubtitle="Realistic commute and fuel swaps with estimated cost and emissions impacts."
+    />
   );
 }
-

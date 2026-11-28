@@ -7,6 +7,8 @@ import { requireAuth } from '../middleware/requireAuth.js';
 import { fetchAirQuality } from '../services/airDataService.js';
 import { householdSchema, householdUpdateSchema } from '../../../shared/householdSchemas.js';
 import { ACTIVITIES, findSafeWindows, summarizeDay } from '../../../shared/airRules.js';
+import { plansRouter } from './plans.js';
+import { actionsRouter } from './actions.js';
 
 export const householdsRouter = Router();
 
@@ -51,6 +53,8 @@ const householdsLimiter = rateLimit({
 });
 
 householdsRouter.use(requireAuth, householdsLimiter);
+householdsRouter.use('/:id/plan', plansRouter);
+householdsRouter.use('/:id/actions', actionsRouter);
 
 function validationError(res, zodError) {
   return res.status(400).json({

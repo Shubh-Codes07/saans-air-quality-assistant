@@ -1,18 +1,11 @@
-import { Card } from '../../components/ui';
+import PlanCategoryView from '../../components/PlanCategoryView/PlanCategoryView';
 
 export default function Indoor() {
   return (
-    <section aria-labelledby="indoor-heading">
-      <h1 id="indoor-heading" style={{ marginBottom: 'var(--space-4)' }}>
-        Indoor Air Quality Hacks
-      </h1>
-      <Card>
-        <p style={{ color: 'var(--color-text-muted)' }}>
-          Ventilation timing, cooking and heating adjustments, and low-cost indoor fixes will
-          appear here.
-        </p>
-      </Card>
-    </section>
+    <PlanCategoryView
+      category="indoor"
+      pageTitle="Indoor Air Quality Hacks"
+      pageSubtitle="Ventilation timing, cooking adjustments, and free or low-cost indoor fixes."
+    />
   );
 }
-

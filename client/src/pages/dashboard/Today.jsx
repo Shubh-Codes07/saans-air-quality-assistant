@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate, Navigate } from 'react-router-dom';
+import { useParams, useNavigate, Navigate, Link } from 'react-router-dom';
 import { classifyAqi } from '@shared/airRules';
 import { apiFetch } from '../../lib/api';
 import { AQI_BANDS } from '../../lib/aqiBands';
@@ -53,6 +53,7 @@ export default function Today() {
   const navigate = useNavigate();
   const isValidId = Boolean(householdId && UUID_REGEX.test(householdId));
   const [data, setData] = useState(null);
+  const [planPreview, setPlanPreview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedHourIdx, setSelectedHourIdx] = useState(0);
@@ -62,8 +63,13 @@ export default function Today() {
     setLoading(true);
     setError('');
     try {
-      const res = await apiFetch(`/households/${householdId}/today`);
-      setData(res.data);
+      const [todayRes, planRes] = await Promise.all([
+        apiFetch(`/households/${householdId}/today`),
+        apiFetch(`/households/${householdId}/plan`).catch(() => null),
+      ]);
+      setData(todayRes.data);
+      const maybePlan = planRes?.data;
+      setPlanPreview(Array.isArray(maybePlan?.top_3_keys) ? maybePlan : null);
       setSelectedHourIdx(0);
     } catch (err) {
       if (err.status === 404) {
@@ -374,6 +380,50 @@ export default function Today() {
             );
           })}
         </div>
+      </section>
+
+      {/* Top 3 actions today card */}
+      <section aria-labelledby="top3-heading">
+        <Card>
+          <h2 id="top3-heading" className={styles.sectionTitle}>
+            Top 3 actions today
+          </h2>
+          {planPreview ? (
+            <>
+              <ul className={styles.windowList}>
+                {planPreview.top_3_keys.slice(0, 3).map((key) => {
+                  const allItems = [
+                    ...(planPreview.routines || []),
+                    ...(planPreview.indoor || []),
+                    ...(planPreview.swaps || []),
+                  ];
+                  const matched = allItems.find((i) => i.key === key);
+                  return matched ? <li key={key}>{matched.title}</li> : null;
+                })}
+              </ul>
+              <div className={styles.actionRow}>
+                <Link to={`/dashboard/${householdId}/plan`}>
+                  <Button variant="primary" size="sm">
+                    View full daily plan →
+                  </Button>
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className={styles.mutedText}>
+                Get your personalized daily routines, indoor air fixes, and low-emission swaps.
+              </p>
+              <div className={styles.actionRow}>
+                <Link to={`/dashboard/${householdId}/plan`}>
+                  <Button variant="primary" size="sm">
+                    Generate today&apos;s plan
+                  </Button>
+                </Link>
+              </div>
+            </>
+          )}
+        </Card>
       </section>
 
       {/* Footer: Data Source, Timestamp, Refresh, Medical Disclaimer */}
