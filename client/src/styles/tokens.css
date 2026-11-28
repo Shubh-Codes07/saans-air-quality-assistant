@@ -1,0 +1,185 @@
+/* =============================================================
+   Saans Design Tokens
+   Calm, clean air-quality palette with light & dark themes
+   and a WCAG AA 6-band AQI color scale.
+   ============================================================= */
+
+:root {
+  /* ---- Colour — Light theme ---- */
+  --color-bg:            #F6FAF9;
+  --color-bg-alt:        #EBF4F2;
+  --color-surface:       #FFFFFF;
+  --color-surface-hover: #F0F7F5;
+  --color-border:        #D5E4E0;
+
+  --color-primary:       #0F5C5E;
+  --color-primary-hover: #0A4648;
+  --color-primary-text:  #FFFFFF;
+
+  --color-accent:        #E58A17;
+  --color-accent-hover:  #C4710D;
+  --color-accent-text:   #1A1205;
+
+  --color-text:          #102A2C;
+  --color-text-muted:    #476466;
+
+  --color-success:       #0E7B3F;
+  --color-success-bg:    #E6F5EC;
+  --color-warning:       #B45309;
+  --color-warning-bg:    #FEF3C7;
+  --color-danger:        #BE123C;
+  --color-danger-bg:     #FFE4E6;
+
+  /* ---- 6-Band AQI Scale — Light theme (all AA contrast) ---- */
+  --aqi-good-fg:             #0B6E3B;
+  --aqi-good-bg:             #E6F7ED;
+  --aqi-good-border:         #86D9AC;
+
+  --aqi-moderate-fg:         #8A5300;
+  --aqi-moderate-bg:         #FEF6DC;
+  --aqi-moderate-border:     #F3C969;
+
+  --aqi-sensitive-fg:        #A64400;
+  --aqi-sensitive-bg:        #FFEDD5;
+  --aqi-sensitive-border:    #FDBA74;
+
+  --aqi-unhealthy-fg:        #B91C1C;
+  --aqi-unhealthy-bg:        #FEE2E2;
+  --aqi-unhealthy-border:    #FCA5A5;
+
+  --aqi-very-unhealthy-fg:   #6D28D9;
+  --aqi-very-unhealthy-bg:   #EDE9FE;
+  --aqi-very-unhealthy-border: #C4B5FD;
+
+  --aqi-hazardous-fg:        #881337;
+  --aqi-hazardous-bg:        #FFE4E6;
+  --aqi-hazardous-border:    #FDA4AF;
+
+  /* ---- Typography ---- */
+  --font-heading: 'Fraunces', serif;
+  --font-body:    'Inter', sans-serif;
+
+  --text-xs:   0.75rem;
+  --text-sm:   0.875rem;
+  --text-base: 1rem;
+  --text-lg:   1.125rem;
+  --text-xl:   1.25rem;
+  --text-2xl:  1.5rem;
+  --text-3xl:  1.875rem;
+  --text-4xl:  2.25rem;
+
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.75;
+
+  --weight-normal:   400;
+  --weight-medium:   500;
+  --weight-semibold: 600;
+  --weight-bold:     700;
+
+  /* ---- Spacing ---- */
+  --space-1:  0.25rem;
+  --space-2:  0.5rem;
+  --space-3:  0.75rem;
+  --space-4:  1rem;
+  --space-5:  1.25rem;
+  --space-6:  1.5rem;
+  --space-8:  2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* ---- Radius ---- */
+  --radius-sm:   0.25rem;
+  --radius-md:   0.5rem;
+  --radius-lg:   0.75rem;
+  --radius-xl:   1rem;
+  --radius-2xl:  1.5rem;
+  --radius-full: 9999px;
+
+  /* ---- Shadows ---- */
+  --shadow-xs:  0 1px 2px rgba(16, 42, 44, 0.04);
+  --shadow-sm:  0 1px 2px rgba(16, 42, 44, 0.06);
+  --shadow-md:  0 4px 6px -1px rgba(16, 42, 44, 0.08), 0 2px 4px -2px rgba(16, 42, 44, 0.06);
+  --shadow-lg:  0 10px 15px -3px rgba(16, 42, 44, 0.1), 0 4px 6px -4px rgba(16, 42, 44, 0.06);
+  --shadow-xl:  0 20px 25px -5px rgba(16, 42, 44, 0.12), 0 8px 10px -6px rgba(16, 42, 44, 0.06);
+
+  /* ---- Transitions ---- */
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --duration-slow: 400ms;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-default:  cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ---- Z-index ---- */
+  --z-dropdown:  10;
+  --z-sticky:    20;
+  --z-overlay:   30;
+  --z-modal:     40;
+  --z-toast:     50;
+
+  /* ---- Layout ---- */
+  --sidebar-width: 260px;
+  --header-height: 64px;
+  --bottom-bar-height: 64px;
+  --content-max-width: 1200px;
+}
+
+/* ---- Dark theme ---- */
+[data-theme='dark'] {
+  --color-bg:            #0B1718;
+  --color-bg-alt:        #112224;
+  --color-surface:       #162C2E;
+  --color-surface-hover: #1D383B;
+  --color-border:        #2A4B4E;
+
+  --color-primary:       #4FD1C5;
+  --color-primary-hover: #76E0D6;
+  --color-primary-text:  #071A1B;
+
+  --color-accent:        #FBBF24;
+  --color-accent-hover:  #FCD34D;
+  --color-accent-text:   #1A1205;
+
+  --color-text:          #ECF5F5;
+  --color-text-muted:    #9AB8BA;
+
+  --color-success:       #34D399;
+  --color-success-bg:    #0B2E1F;
+  --color-warning:       #FBBF24;
+  --color-warning-bg:    #2E1E04;
+  --color-danger:        #FB7185;
+  --color-danger-bg:     #2E0A14;
+
+  /* ---- 6-Band AQI Scale — Dark theme (all AA contrast) ---- */
+  --aqi-good-fg:             #4ADE80;
+  --aqi-good-bg:             #092917;
+  --aqi-good-border:         #166534;
+
+  --aqi-moderate-fg:         #FACC15;
+  --aqi-moderate-bg:         #2B2005;
+  --aqi-moderate-border:     #854D0E;
+
+  --aqi-sensitive-fg:        #FB923C;
+  --aqi-sensitive-bg:        #2E1605;
+  --aqi-sensitive-border:    #9A3412;
+
+  --aqi-unhealthy-fg:        #F87171;
+  --aqi-unhealthy-bg:        #2E0B0B;
+  --aqi-unhealthy-border:    #991B1B;
+
+  --aqi-very-unhealthy-fg:   #C084FC;
+  --aqi-very-unhealthy-bg:   #210F38;
+  --aqi-very-unhealthy-border: #6B21A8;
+
+  --aqi-hazardous-fg:        #FB7185;
+  --aqi-hazardous-bg:        #310A18;
+  --aqi-hazardous-border:    #9F1239;
+
+  --shadow-xs:  0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm:  0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md:  0 4px 6px -1px rgba(0, 0, 0, 0.35), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+  --shadow-lg:  0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.3);
+  --shadow-xl:  0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+}
