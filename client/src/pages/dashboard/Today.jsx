@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useNavigate, Navigate } from 'react-router-dom';
 import { classifyAqi } from '@shared/airRules';
 import { apiFetch } from '../../lib/api';
 import { AQI_BANDS } from '../../lib/aqiBands';
@@ -46,34 +46,38 @@ function getBandMeta(aqi) {
   };
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default function Today() {
   const { householdId } = useParams();
+  const navigate = useNavigate();
+  const isValidId = Boolean(householdId && UUID_REGEX.test(householdId));
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState('');
   const [selectedHourIdx, setSelectedHourIdx] = useState(0);
 
   const loadToday = useCallback(async () => {
+    if (!isValidId) return;
     setLoading(true);
     setError('');
-    setNotFound(false);
     try {
       const res = await apiFetch(`/households/${householdId}/today`);
       setData(res.data);
       setSelectedHourIdx(0);
     } catch (err) {
       if (err.status === 404) {
-        setNotFound(true);
+        navigate('/dashboard', { replace: true });
       } else {
         setError(err.message || 'Unable to load today’s air quality.');
       }
     } finally {
       setLoading(false);
     }
-  }, [householdId]);
+  }, [householdId, isValidId, navigate]);
 
   useEffect(() => {
+    if (!isValidId) return undefined;
     let active = true;
     Promise.resolve().then(() => {
       if (active) loadToday();
@@ -81,12 +85,16 @@ export default function Today() {
     return () => {
       active = false;
     };
-  }, [loadToday]);
+  }, [loadToday, isValidId]);
 
   useEffect(() => {
     const city = data?.household?.city_name;
     document.title = city ? `Today's Air — ${city} — Saans` : "Today's Air — Saans";
   }, [data?.household?.city_name]);
+
+  if (!isValidId) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   if (loading) {
     return (
@@ -95,24 +103,6 @@ export default function Today() {
         <Skeleton variant="card" height="170px" />
         <Skeleton variant="card" height="140px" />
         <Skeleton variant="card" height="180px" />
-      </section>
-    );
-  }
-
-  if (notFound) {
-    return (
-      <section className={styles.stack} aria-labelledby="not-found-heading">
-        <h1 id="not-found-heading">Household not found</h1>
-        <Card>
-          <p className={styles.mutedText}>
-            We couldn&apos;t find this household under your account.
-          </p>
-          <div className={styles.actionRow}>
-            <Link to="/setup">
-              <Button variant="primary">Set up a household</Button>
-            </Link>
-          </div>
-        </Card>
       </section>
     );
   }

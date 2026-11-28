@@ -2,12 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import Today from '../pages/dashboard/Today';
+import AppShell from '../components/layout/AppShell/AppShell';
 import * as ApiModule from '../lib/api';
+import * as AuthContextModule from '../context/AuthContext';
+import * as HouseholdContextModule from '../context/HouseholdContext';
 
-function renderToday(householdId = 'hh-1') {
+const VALID_HH_ID = '11111111-1111-4111-8111-111111111111';
+
+function renderToday(householdId = VALID_HH_ID) {
   return render(
     <MemoryRouter initialEntries={[`/dashboard/${householdId}/today`]}>
       <Routes>
+        <Route path="/dashboard" element={<div>Dashboard Redirect Target</div>} />
         <Route path="/dashboard/:householdId/today" element={<Today />} />
       </Routes>
     </MemoryRouter>,
@@ -16,7 +22,7 @@ function renderToday(householdId = 'hh-1') {
 
 const normalTodayPayload = {
   household: {
-    id: 'hh-1',
+    id: VALID_HH_ID,
     city_name: 'Bengaluru',
     country: 'India',
     timezone: 'Asia/Kolkata',
@@ -98,7 +104,7 @@ describe('Today Dashboard Page', () => {
   it('renders friendly unavailable state with Retry button when air.available is false', async () => {
     vi.spyOn(ApiModule, 'apiFetch').mockResolvedValue({
       data: {
-        household: { id: 'hh-1', city_name: 'Delhi' },
+        household: { id: VALID_HH_ID, city_name: 'Delhi' },
         air: { available: false, source: 'Open-Meteo', message: 'Air quality provider timed out.' },
         summary: null,
         windows: null,
@@ -110,5 +116,49 @@ describe('Today Dashboard Page', () => {
     expect(await screen.findByRole('heading', { name: /Delhi — Air Data Unavailable/i })).toBeInTheDocument();
     expect(screen.getByText(/Air quality provider timed out/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
+  });
+
+  it('redirects to /dashboard when :householdId is not a valid UUID', () => {
+    const apiSpy = vi.spyOn(ApiModule, 'apiFetch');
+    renderToday('demo');
+    expect(screen.getByText('Dashboard Redirect Target')).toBeInTheDocument();
+    expect(apiSpy).not.toHaveBeenCalled();
+  });
+
+  it('redirects to /dashboard when API returns 404', async () => {
+    const notFoundErr = new Error('Household not found');
+    notFoundErr.status = 404;
+    vi.spyOn(ApiModule, 'apiFetch').mockRejectedValue(notFoundErr);
+
+    renderToday(VALID_HH_ID);
+    expect(await screen.findByText('Dashboard Redirect Target')).toBeInTheDocument();
+  });
+
+  it('AppShell redirects invalid householdId (e.g. demo) to /dashboard', () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      user: { id: 'u1' },
+      isGuest: true,
+      signOut: vi.fn(),
+    });
+    vi.spyOn(HouseholdContextModule, 'useHousehold').mockReturnValue({
+      households: [],
+      loading: false,
+      error: null,
+      canAddHousehold: true,
+      refreshHouseholds: vi.fn(),
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/demo/plan']}>
+        <Routes>
+          <Route path="/dashboard" element={<div>Dashboard Redirect Target</div>} />
+          <Route path="/dashboard/:householdId" element={<AppShell />}>
+            <Route path="plan" element={<div>Plan Page</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('Dashboard Redirect Target')).toBeInTheDocument();
   });
 });
