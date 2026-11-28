@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import Skeleton from '../components/ui/Skeleton/Skeleton';
 import ProtectedRoute from '../components/auth/ProtectedRoute';
+import RouteErrorBoundary from '../components/RouteErrorBoundary/RouteErrorBoundary';
 
 /* Lazy-loaded pages */
 const Landing = lazy(() => import('../pages/Landing'));
@@ -53,29 +54,34 @@ function withSuspense(Component) {
 }
 
 const router = createBrowserRouter([
-  { path: '/', element: withSuspense(Landing) },
-  { path: '/login', element: withSuspense(Login) },
   {
-    path: '/setup',
-    element: <ProtectedRoute>{withSuspense(Setup)}</ProtectedRoute>,
-  },
-  {
-    path: '/dashboard',
-    element: <ProtectedRoute>{withSuspense(DashboardRedirect)}</ProtectedRoute>,
-  },
-  {
-    path: '/dashboard/:householdId',
-    element: <ProtectedRoute>{withSuspense(AppShell)}</ProtectedRoute>,
+    errorElement: <RouteErrorBoundary />,
     children: [
-      { index: true, element: <Navigate to="today" replace /> },
-      { path: 'today', element: withSuspense(Today) },
-      { path: 'plan', element: withSuspense(Plan) },
-      { path: 'indoor', element: withSuspense(Indoor) },
-      { path: 'swaps', element: withSuspense(Swaps) },
-      { path: 'impact', element: withSuspense(Impact) },
+      { path: '/', element: withSuspense(Landing) },
+      { path: '/login', element: withSuspense(Login) },
+      {
+        path: '/setup',
+        element: <ProtectedRoute>{withSuspense(Setup)}</ProtectedRoute>,
+      },
+      {
+        path: '/dashboard',
+        element: <ProtectedRoute>{withSuspense(DashboardRedirect)}</ProtectedRoute>,
+      },
+      {
+        path: '/dashboard/:householdId',
+        element: <ProtectedRoute>{withSuspense(AppShell)}</ProtectedRoute>,
+        children: [
+          { index: true, element: <Navigate to="today" replace /> },
+          { path: 'today', element: withSuspense(Today) },
+          { path: 'plan', element: withSuspense(Plan) },
+          { path: 'indoor', element: withSuspense(Indoor) },
+          { path: 'swaps', element: withSuspense(Swaps) },
+          { path: 'impact', element: withSuspense(Impact) },
+        ],
+      },
+      { path: '/c/:shareToken', element: withSuspense(CommunityShare) },
     ],
   },
-  { path: '/c/:shareToken', element: withSuspense(CommunityShare) },
 ]);
 
 export default router;
