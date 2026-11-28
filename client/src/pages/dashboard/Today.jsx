@@ -57,6 +57,9 @@ export default function Today() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedHourIdx, setSelectedHourIdx] = useState(0);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resettingToken, setResettingToken] = useState(false);
 
   const loadToday = useCallback(async () => {
     if (!isValidId) return;
@@ -130,6 +133,33 @@ export default function Today() {
       </section>
     );
   }
+
+  const handleCopyShareLink = async () => {
+    if (!data?.household?.share_token) return;
+    const shareUrl = `${window.location.origin}/c/${data.household.share_token}`;
+    try {
+      await navigator.clipboard?.writeText(shareUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      setCopiedLink(false);
+    }
+  };
+
+  const handleResetShareToken = async () => {
+    setResettingToken(true);
+    try {
+      const res = await apiFetch(`/households/${householdId}/regenerate-share-token`, {
+        method: 'POST',
+      });
+      setData((prev) => (prev ? { ...prev, household: res.data } : prev));
+      setConfirmReset(false);
+    } catch {
+      // keep existing token if regeneration fails
+    } finally {
+      setResettingToken(false);
+    }
+  };
 
   const { household, air, summary, windows } = data || {};
 
@@ -425,6 +455,65 @@ export default function Today() {
           )}
         </Card>
       </section>
+
+      {/* Share with your community card */}
+      {household?.share_token && (
+        <section aria-labelledby="share-community-heading">
+          <Card>
+            <h2 id="share-community-heading" className={styles.sectionTitle}>
+              Share with your community
+            </h2>
+            <p className={styles.mutedText}>
+              Share today&apos;s city AQI, safe windows, and neighbour-friendly actions without
+              exposing your household details.
+            </p>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 'var(--space-2)',
+                marginTop: 'var(--space-3)',
+                alignItems: 'center',
+              }}
+            >
+              <Button type="button" variant="primary" size="sm" onClick={handleCopyShareLink}>
+                {copiedLink ? '✓ Copied link' : 'Copy link'}
+              </Button>
+              {!confirmReset ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmReset(true)}
+                >
+                  Reset link
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    onClick={handleResetShareToken}
+                    disabled={resettingToken}
+                  >
+                    {resettingToken ? 'Resetting...' : 'Confirm reset'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setConfirmReset(false)}
+                    disabled={resettingToken}
+                  >
+                    Cancel
+                  </Button>
+                </>
+              )}
+            </div>
+          </Card>
+        </section>
+      )}
 
       {/* Footer: Data Source, Timestamp, Refresh, Medical Disclaimer */}
       <footer className={styles.todayFooter}>

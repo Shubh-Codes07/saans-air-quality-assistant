@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { geoRouter } from './routes/geo.js';
 import { householdsRouter } from './routes/households.js';
+import { sharedRouter } from './routes/shared.js';
 
 export const app = express();
 
@@ -69,6 +70,7 @@ app.get('/api/health', (_req, res) => {
 // API routes
 app.use('/api/geo', geoRouter);
 app.use('/api/households', householdsRouter);
+app.use('/api/shared', sharedRouter);
 
 // 404 handler for undefined routes
 app.use((req, res) => {

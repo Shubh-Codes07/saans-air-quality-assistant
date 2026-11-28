@@ -106,6 +106,7 @@ All endpoints below require `Authorization: Bearer <supabase_access_token>` unle
 | `POST` | `/api/households/:id/actions` | Mark a catalog action as done today |
 | `DELETE` | `/api/households/:id/actions/:actionKey` | Unmark a catalog action for today |
 | `GET` | `/api/households/:id/actions?days=7` | Fetch completed action keys grouped by date |
+| `GET` | `/api/shared/:shareToken` | Public, rate-limited community air view (whitelisted city & standard-household data only) |
 
 ### How Plans & Impact Estimates Are Grounded
 
