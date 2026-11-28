@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  AIR_REQUEST_TIMEOUT_MS,
+  AIR_CACHE_TTL_MS,
+  FORECAST_HOURS,
+} from '../config/constants.js';
+import { AppError } from '../lib/errors.js';
 
 /**
  * Open-Meteo API base URLs.
@@ -7,9 +13,6 @@ import { z } from 'zod';
  */
 export const OPEN_METEO_GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 export const OPEN_METEO_AIR_QUALITY_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
-
-const REQUEST_TIMEOUT_MS = 8000;
-const AIR_CACHE_TTL_MS = 15 * 60 * 1000;
 
 /**
  * In-memory TTL cache for air quality responses, keyed by rounded coordinates.
@@ -30,11 +33,7 @@ export function clearAirQualityCache() {
  * @returns {Error}
  */
 function createProviderError(message) {
-  const err = new Error(message);
-  err.statusCode = 502;
-  err.code = 'AIR_PROVIDER_ERROR';
-  err.isOperational = true;
-  return err;
+  return new AppError(message, 502, 'AIR_PROVIDER_ERROR');
 }
 
 const geocodingResponseSchema = z.object({
@@ -88,7 +87,7 @@ const airQualityResponseSchema = z.object({
  */
 async function fetchWithTimeout(url, providerLabel) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), AIR_REQUEST_TIMEOUT_MS);
 
   try {
     const response = await fetch(url, { signal: controller.signal });
@@ -159,7 +158,7 @@ export async function fetchAirQuality(lat, lon, timezone = 'auto') {
     longitude: String(lon),
     current: 'pm2_5,pm10,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,ozone,us_aqi',
     hourly: 'pm2_5,pm10,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,ozone,us_aqi',
-    forecast_hours: '48',
+    forecast_hours: String(FORECAST_HOURS),
     timezone: 'auto',
   });
 
@@ -172,7 +171,7 @@ export async function fetchAirQuality(lat, lon, timezone = 'auto') {
   }
 
   const { current, hourly, timezone: resolvedTz } = parsed.data;
-  const hourlyLength = Math.min(hourly.time.length, 48);
+  const hourlyLength = Math.min(hourly.time.length, FORECAST_HOURS);
   const normalizedHourly = [];
 
   for (let i = 0; i < hourlyLength; i += 1) {

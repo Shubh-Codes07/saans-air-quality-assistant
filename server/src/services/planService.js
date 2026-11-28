@@ -1,11 +1,10 @@
 import { z } from 'zod';
 import { generateStructuredJson } from './aiClient.js';
 import { fetchAirQuality } from './airDataService.js';
+import { PLAN_CACHE_MAX_AGE_MS, TODAY_HOURS } from '../config/constants.js';
 import { ACTIVITIES, findSafeWindows, summarizeDay } from '../../../shared/airRules.js';
-import { selectActions } from '../../../shared/actionCatalog.js';
+import { selectActions } from '../../../shared/actionSelector.js';
 import { PREFERRED_LANGUAGES } from '../../../shared/householdSchemas.js';
-
-const PLAN_CACHE_MAX_AGE_MS = 3 * 60 * 60 * 1000; // 3 hours
 
 export const aiPlanOutputSchema = z.object({
   headline: z.string().trim().min(1).max(200),
@@ -297,7 +296,7 @@ export async function generateOrGetHouseholdPlan({
   let next24h = [];
   try {
     const air = await fetchAirQuality(household.latitude, household.longitude, household.timezone);
-    next24h = air.hourly.slice(0, 24);
+    next24h = air.hourly.slice(0, TODAY_HOURS);
     airSnapshot = {
       available: true,
       source: air.source,

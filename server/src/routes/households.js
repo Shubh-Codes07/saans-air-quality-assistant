@@ -1,18 +1,22 @@
 import crypto from 'crypto';
 import { Router } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
-import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { fetchAirQuality } from '../services/airDataService.js';
+import {
+  HOUSEHOLDS_RATE_LIMIT,
+  MAX_HOUSEHOLDS_PER_USER,
+  SHARE_TOKEN_BYTES,
+  TODAY_HOURS,
+} from '../config/constants.js';
 import { householdSchema, householdUpdateSchema } from '../../../shared/householdSchemas.js';
 import { ACTIVITIES, findSafeWindows, summarizeDay } from '../../../shared/airRules.js';
 import { plansRouter } from './plans.js';
 import { actionsRouter } from './actions.js';
+import { parseUuidOrRespond, sendValidationError, sendNotFound } from './routeHelpers.js';
 
 export const householdsRouter = Router();
-
-const MAX_HOUSEHOLDS_PER_USER = 3;
 
 const HOUSEHOLD_SAFE_FIELDS = [
   'id',
@@ -35,11 +39,9 @@ const HOUSEHOLD_SAFE_FIELDS = [
   'updated_at',
 ].join(', ');
 
-const uuidSchema = z.string().uuid('Invalid household ID format');
-
 const householdsLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 120,
+  windowMs: HOUSEHOLDS_RATE_LIMIT.windowMs,
+  max: HOUSEHOLDS_RATE_LIMIT.max,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => req.user?.id || ipKeyGenerator(req.ip),
@@ -56,27 +58,6 @@ householdsRouter.use(requireAuth, householdsLimiter);
 householdsRouter.use('/:id/plan', plansRouter);
 householdsRouter.use('/:id/actions', actionsRouter);
 
-function validationError(res, zodError) {
-  return res.status(400).json({
-    success: false,
-    error: {
-      message: zodError.issues[0]?.message || 'Validation failed',
-      code: 'VALIDATION_ERROR',
-      issues: zodError.issues,
-    },
-  });
-}
-
-function notFoundError(res) {
-  return res.status(404).json({
-    success: false,
-    error: {
-      message: 'Household not found',
-      code: 'NOT_FOUND',
-    },
-  });
-}
-
 /**
  * POST /api/households
  * Creates a new household (capped at 3 per user).
@@ -85,7 +66,7 @@ householdsRouter.post('/', async (req, res, next) => {
   try {
     const parsed = householdSchema.safeParse(req.body);
     if (!parsed.success) {
-      return validationError(res, parsed.error);
+      return sendValidationError(res, parsed.error);
     }
 
     const { count, error: countError } = await supabaseAdmin
@@ -107,7 +88,7 @@ householdsRouter.post('/', async (req, res, next) => {
       });
     }
 
-    const shareToken = crypto.randomBytes(24).toString('hex');
+    const shareToken = crypto.randomBytes(SHARE_TOKEN_BYTES).toString('hex');
     const payload = {
       ...parsed.data,
       owner_id: req.user.id,
@@ -164,15 +145,13 @@ householdsRouter.get('/', async (req, res, next) => {
  */
 householdsRouter.get('/:id', async (req, res, next) => {
   try {
-    const idCheck = uuidSchema.safeParse(req.params.id);
-    if (!idCheck.success) {
-      return validationError(res, idCheck.error);
-    }
+    const householdId = parseUuidOrRespond(req.params.id, res);
+    if (!householdId) return undefined;
 
     const { data, error } = await supabaseAdmin
       .from('aq_households')
       .select(HOUSEHOLD_SAFE_FIELDS)
-      .eq('id', idCheck.data)
+      .eq('id', householdId)
       .eq('owner_id', req.user.id)
       .maybeSingle();
 
@@ -181,7 +160,7 @@ householdsRouter.get('/:id', async (req, res, next) => {
     }
 
     if (!data) {
-      return notFoundError(res);
+      return sendNotFound(res);
     }
 
     return res.status(200).json({
@@ -199,14 +178,12 @@ householdsRouter.get('/:id', async (req, res, next) => {
  */
 householdsRouter.patch('/:id', async (req, res, next) => {
   try {
-    const idCheck = uuidSchema.safeParse(req.params.id);
-    if (!idCheck.success) {
-      return validationError(res, idCheck.error);
-    }
+    const householdId = parseUuidOrRespond(req.params.id, res);
+    if (!householdId) return undefined;
 
     const parsed = householdUpdateSchema.safeParse(req.body);
     if (!parsed.success) {
-      return validationError(res, parsed.error);
+      return sendValidationError(res, parsed.error);
     }
 
     if (Object.keys(parsed.data).length === 0) {
@@ -225,7 +202,7 @@ householdsRouter.patch('/:id', async (req, res, next) => {
         ...parsed.data,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', idCheck.data)
+      .eq('id', householdId)
       .eq('owner_id', req.user.id)
       .select(HOUSEHOLD_SAFE_FIELDS)
       .maybeSingle();
@@ -235,7 +212,7 @@ householdsRouter.patch('/:id', async (req, res, next) => {
     }
 
     if (!data) {
-      return notFoundError(res);
+      return sendNotFound(res);
     }
 
     return res.status(200).json({
@@ -253,15 +230,13 @@ householdsRouter.patch('/:id', async (req, res, next) => {
  */
 householdsRouter.delete('/:id', async (req, res, next) => {
   try {
-    const idCheck = uuidSchema.safeParse(req.params.id);
-    if (!idCheck.success) {
-      return validationError(res, idCheck.error);
-    }
+    const householdId = parseUuidOrRespond(req.params.id, res);
+    if (!householdId) return undefined;
 
     const { data, error } = await supabaseAdmin
       .from('aq_households')
       .delete()
-      .eq('id', idCheck.data)
+      .eq('id', householdId)
       .eq('owner_id', req.user.id)
       .select('id')
       .maybeSingle();
@@ -271,7 +246,7 @@ householdsRouter.delete('/:id', async (req, res, next) => {
     }
 
     if (!data) {
-      return notFoundError(res);
+      return sendNotFound(res);
     }
 
     return res.status(200).json({
@@ -289,19 +264,17 @@ householdsRouter.delete('/:id', async (req, res, next) => {
  */
 householdsRouter.post('/:id/regenerate-share-token', async (req, res, next) => {
   try {
-    const idCheck = uuidSchema.safeParse(req.params.id);
-    if (!idCheck.success) {
-      return validationError(res, idCheck.error);
-    }
+    const householdId = parseUuidOrRespond(req.params.id, res);
+    if (!householdId) return undefined;
 
-    const nextToken = crypto.randomBytes(24).toString('hex');
+    const nextToken = crypto.randomBytes(SHARE_TOKEN_BYTES).toString('hex');
     const { data, error } = await supabaseAdmin
       .from('aq_households')
       .update({
         share_token: nextToken,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', idCheck.data)
+      .eq('id', householdId)
       .eq('owner_id', req.user.id)
       .select(HOUSEHOLD_SAFE_FIELDS)
       .maybeSingle();
@@ -311,7 +284,7 @@ householdsRouter.post('/:id/regenerate-share-token', async (req, res, next) => {
     }
 
     if (!data) {
-      return notFoundError(res);
+      return sendNotFound(res);
     }
 
     return res.status(200).json({
@@ -330,15 +303,13 @@ householdsRouter.post('/:id/regenerate-share-token', async (req, res, next) => {
  */
 householdsRouter.get('/:id/today', async (req, res, next) => {
   try {
-    const idCheck = uuidSchema.safeParse(req.params.id);
-    if (!idCheck.success) {
-      return validationError(res, idCheck.error);
-    }
+    const householdId = parseUuidOrRespond(req.params.id, res);
+    if (!householdId) return undefined;
 
     const { data: household, error } = await supabaseAdmin
       .from('aq_households')
       .select(HOUSEHOLD_SAFE_FIELDS)
-      .eq('id', idCheck.data)
+      .eq('id', householdId)
       .eq('owner_id', req.user.id)
       .maybeSingle();
 
@@ -347,7 +318,7 @@ householdsRouter.get('/:id/today', async (req, res, next) => {
     }
 
     if (!household) {
-      return notFoundError(res);
+      return sendNotFound(res);
     }
 
     let air;
@@ -371,7 +342,7 @@ householdsRouter.get('/:id/today', async (req, res, next) => {
       });
     }
 
-    const next24h = air.hourly.slice(0, 24);
+    const next24h = air.hourly.slice(0, TODAY_HOURS);
     const summary = summarizeDay(next24h, household);
     const windows = {};
     for (const activity of ACTIVITIES) {

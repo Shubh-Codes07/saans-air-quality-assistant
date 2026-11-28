@@ -1,6 +1,5 @@
 import { env } from '../config/env.js';
-
-const DEFAULT_TIMEOUT_MS = 15000;
+import { AI_REQUEST_TIMEOUT_MS } from '../config/constants.js';
 
 /**
  * Strips optional markdown code fences and parses raw text into JSON.
@@ -78,7 +77,7 @@ export async function generateStructuredJson({
   schema,
   fallback,
   temperature = 0.3,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
+  timeoutMs = AI_REQUEST_TIMEOUT_MS,
 }) {
   const resolveFallback = async () => {
     const data = typeof fallback === 'function' ? await fallback() : fallback;

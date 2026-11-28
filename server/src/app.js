@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { env } from './config/env.js';
+import { GLOBAL_RATE_LIMIT } from './config/constants.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { geoRouter } from './routes/geo.js';
 import { householdsRouter } from './routes/households.js';
@@ -43,8 +44,8 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // Global rate limiting
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 300, // max 300 requests per window per IP
+  windowMs: GLOBAL_RATE_LIMIT.windowMs,
+  max: GLOBAL_RATE_LIMIT.max,
   standardHeaders: true,
   legacyHeaders: false,
   message: {

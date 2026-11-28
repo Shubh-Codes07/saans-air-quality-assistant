@@ -1,134 +1,127 @@
 # Saans 🌬️
 
-**GenAI-powered Urban Air Quality Assistant** — built for Google PromptWars Challenge 6.
+**GenAI-powered Urban Air Quality Assistant** — built for **Google PromptWars Challenge 6**:
+> *"Create a GenAI-powered assistant that helps families and communities navigate severe winter smog and urban air pollution. The application should suggest low-emission daily routines, indoor air quality hacks, and sustainable alternatives tailored to their location and lifestyle, while clearly explaining the direct impact of their choices."*
 
-Saans ("breath" in Hindi) helps families and communities navigate severe winter smog and urban air pollution. Instead of showing only a raw AQI number, Saans combines real air quality forecast data with your household details to provide low-emission daily routines, indoor air quality hacks, and sustainable habit swaps—each with estimated health, cost (₹), and emissions impacts.
+Saans ("breath" in Hindi) turns live air quality forecasts and coarse household context into an actionable daily plan—never just a raw AQI number.
 
-## Tech Stack
+---
 
-| Layer | Technology |
+## ⚡ How to Evaluate in 60 Seconds
+
+1. **Open the app** (live link or `http://localhost:5173`) and click **"Try the demo"** for instant one-click guest access—no signup required.
+2. **Complete the 3-step Setup Wizard**: Search any city (or pick a quick-pick like Delhi or Bengaluru), select household sensitivities (children, older adults 60+, breathing sensitivity), and choose commute, cooking fuel, heating, purifier, and language (`English`, `हिन्दी`, `ಕನ್ನಡ`).
+3. **Explore the dashboard**:
+   - **Today**: View current US AQI (paired with band label, icon, and plain-language meaning), dominant pollutant, 24-hour forecast strip, safe vs. avoid time windows, and **"Share with your community"**.
+   - **Plan**: View low-emission daily routines with effort badges, `When` windows, Health/Cost/Emissions impact chips, **Assumptions** disclosures, and **Mark as done** toggles.
+   - **Indoor**: Ventilation timing, cooking/heating adjustments, and low-cost indoor air fixes.
+   - **Swaps**: Realistic commute and fuel alternatives with conservative ₹ and emissions impact ranges.
+   - **Impact**: 7-day completion strip, streak, and weekly aggregated cost, health, and emissions estimates.
+   - **Community (`/c/:shareToken`)**: Open the copied share link in an incognito window to see the public neighbourhood view (no login needed, standard thresholds only).
+
+---
+
+## Challenge Alignment & Features
+
+| Requirement | Implementation in Saans |
 | --- | --- |
-| Frontend | React 19 · Vite · React Router · CSS Modules |
-| Backend | Node.js · Express |
-| Database | Supabase (Postgres with RLS + Auth) |
-| AI | Google Gemini API (server-only, structured JSON with Zod + deterministic fallback) |
-| Validation | Zod (shared) |
-| Testing | Vitest · Supertest · Testing Library |
+| **Low-emission daily routines** | Deterministic safe vs. avoid windows for outdoor exercise, commuting, children's play, and ventilation + personalized routine cards |
+| **Indoor air quality hacks** | Ventilation timing, kitchen exhaust, damp-mopping, smoke-source avoidance, gap sealing, HEPA upkeep, and attended DIY box-fan filter guidance |
+| **Sustainable alternatives** | Tailored commute (metro/carpool/WFH/short-trip walk) and clean-cooking/heating swaps |
+| **Clear impact explanations** | Every card shows Health, Cost (₹ range), and Emissions chips + expandable **Assumptions**, grounded strictly in `/shared/actionCatalog.js` |
+| **Multilingual support** | English default with Hindi (`hi`) and Kannada (`kn`) AI-personalized plan output |
 
-## Getting Started
+---
 
-### Prerequisites
+## Architecture
 
-- Node.js ≥ 18
-- A [Supabase](https://supabase.com) project (with **Anonymous sign-ins** enabled under Authentication > Providers for the guest demo)
-- A [Google AI Studio](https://aistudio.google.com) Gemini API key (optional — deterministic fallbacks work offline)
-
-### 1. Install dependencies
-
-```bash
-# Client
-cd client && npm install
-
-# Server
-cd ../server && npm install
+```mermaid
+flowchart LR
+  Client["React + Vite Client"] -->|"Bearer JWT"| API["Express API (/api)"]
+  API -->|"15m cache, 8s timeout"| OpenMeteo["Open-Meteo Air & Geocoding"]
+  API -->|"Pure functions"| Engine["Risk Engine (/shared/airRules.js)"]
+  Engine -->|"Summary & Windows"| Selector["Action Selector (/shared/actionSelector.js)"]
+  Catalog["Action Catalog (/shared/actionCatalog.js)"] --> Selector
+  Selector -->|"JSON Data Block"| Gemini["Gemini API (server-only)"]
+  Gemini -->|"Zod + Content Guards"| Merge["Server Merge & Fallback"]
+  Catalog -->|"Impact Numbers & Assumptions"| Merge
+  Merge -->|"RLS"| Supabase["Supabase Postgres & Auth"]
 ```
 
-### 2. Set up environment variables
+- **Deterministic Risk Engine (`/shared/airRules.js`)**: Pure functions compute AQI bands (`good` → `hazardous`), household sensitivity (stricter thresholds for children/elders/breathing sensitivity), dominant pollutant, and contiguous safe/avoid windows.
+- **Grounded Action Catalog (`/shared/actionCatalog.js`)**: All ₹ cost ranges, emissions levels, health exposure levels, and assumptions live exclusively here. Gemini never invents numbers or time windows.
+- **AI Personalization & Guards (`server/src/services/planService.js`)**: Requests strict JSON from Gemini, strips unknown keys, restores missing items, rejects banned medical or inaccurate mask claims, and falls back deterministically if Gemini is unavailable. Server logs record `[PLAN] source=gemini|fallback language=...` without logging personal data.
 
-```bash
-cp client/.env.example client/.env
-cp server/.env.example server/.env
-```
+---
 
-#### Frontend (`client/.env`)
+## Safety, Honesty & Security
 
-| Variable | Description | Exposed to Browser? |
-| --- | --- | --- |
-| `VITE_SUPABASE_URL` | Supabase project URL (`https://xyz.supabase.co`) | Yes (public) |
-| `VITE_SUPABASE_ANON_KEY` | Supabase anonymous public key | Yes (public, protected by RLS) |
-| `VITE_API_URL` | Backend Express API base URL (default `http://localhost:3001/api`) | Yes (public) |
+- **Data Source & Limits**: Air quality data comes from the **Open-Meteo Air Quality API**. Values are **modeled estimates on the US AQI scale** and may differ from local ground monitoring stations such as CPCB. Data source and `fetchedAt` timestamp are always shown; provider failures surface a clear unavailable state.
+- **Estimate Labelling**: All cost, health, and emissions figures are conservative ranges labelled as estimates, with visible assumptions.
+- **Medical Disclaimer & Mask Accuracy**: All guidance is general environmental information, not medical advice. Users are never advised to stop or change medication, and mask guidance accurately states that only a well-fitted N95/FFP2 respirator meaningfully filters PM2.5.
+- **Privacy & Security**:
+  - Stores only city, coordinates, and coarse household flags (no exact street address, no medical records).
+  - Service role key and Gemini API key are strictly server-only.
+  - `helmet`, strict `CORS_ORIGIN`, Zod input validation, and rate limiting (`aiPlanLimiter` keyed by user ID + IP).
+  - Row Level Security (RLS) on `aq_households`, `aq_plans`, and `aq_actions`; 3-household cap per user.
+  - Public `/api/shared/:shareToken` uses 48-char cryptographic tokens and returns strictly whitelisted city & standard-household fields.
 
-#### Backend (`server/.env`)
-
-| Variable | Description | Exposed to Browser? |
-| --- | --- | --- |
-| `PORT` | HTTP port for the Express API (default: `3001`) | **No (server-only)** |
-| `CORS_ORIGIN` | Allowed frontend origin(s), comma-separated in production | **No (server-only)** |
-| `SUPABASE_URL` | Supabase project URL | **No (server-only)** |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role secret key | **No (server-only, confidential)** |
-| `GEMINI_API_KEY` | Google Gemini API key | **No (server-only, confidential)** |
-| `GEMINI_MODEL` | Google Gemini model name (default: `gemini-2.5-flash`) | **No (server-only)** |
-
-### 3. Apply database migrations
-
-Run `supabase/migrations/00002_saans_schema.sql` in your Supabase SQL Editor (or via `supabase db push`). This creates `aq_households`, `aq_plans`, and `aq_actions` with Row Level Security enabled, without modifying any existing tables.
-
-### 4. Run locally
-
-```bash
-# Terminal 1 — API server
-npm run dev:server
-
-# Terminal 2 — Frontend
-npm run dev:client
-```
-
-### 5. Run lint, tests, and build
-
-```bash
-# Lint client & server
-npm run lint
-
-# Run all client & server tests
-npm test
-
-# Production build
-npm run build
-```
+---
 
 ## API Endpoints
 
-All endpoints below require `Authorization: Bearer <supabase_access_token>` unless noted otherwise.
+All endpoints require `Authorization: Bearer <supabase_access_token>` unless marked public.
 
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/health` | Public service health check |
-| `GET` | `/api/geo/search?q=...` | Search cities via Open-Meteo Geocoding API (up to 5 results) |
-| `POST` | `/api/households` | Create a household (max 3 per user) |
-| `GET` | `/api/households` | List authenticated user's households |
-| `GET` | `/api/households/:id` | Get a single owned household |
-| `PATCH` | `/api/households/:id` | Update an owned household |
-| `DELETE` | `/api/households/:id` | Delete an owned household |
+| `GET` | `/api/geo/search?q=...` | City search via Open-Meteo Geocoding (up to 5 results) |
+| `POST` | `/api/households` | Create household (max 3 per user) |
+| `GET` | `/api/households` | List user's households |
+| `GET` | `/api/households/:id` | Get owned household |
+| `PATCH` | `/api/households/:id` | Update owned household |
+| `DELETE` | `/api/households/:id` | Delete owned household |
 | `POST` | `/api/households/:id/regenerate-share-token` | Rotate cryptographic share token |
-| `GET` | `/api/households/:id/today` | Live Open-Meteo air data (24h), deterministic risk summary, and safe/avoid windows |
-| `POST` | `/api/households/:id/plan` | Generate or return cached (<3h) AI-personalized daily plan (supports `language` and `force`) |
-| `GET` | `/api/households/:id/plan` | Fetch today's stored plan for the household (returns 404 if not generated yet) |
+| `GET` | `/api/households/:id/today` | Live 24h air data, deterministic summary, and safe/avoid windows |
+| `POST` | `/api/households/:id/plan` | Generate or return cached (<3h) AI-personalized daily plan |
+| `GET` | `/api/households/:id/plan?language=...` | Fetch today's stored plan (404 if not generated yet) |
 | `POST` | `/api/households/:id/actions` | Mark a catalog action as done today |
 | `DELETE` | `/api/households/:id/actions/:actionKey` | Unmark a catalog action for today |
-| `GET` | `/api/households/:id/actions?days=7` | Fetch completed action keys grouped by date |
-| `GET` | `/api/shared/:shareToken` | Public, rate-limited community air view (whitelisted city & standard-household data only) |
+| `GET` | `/api/households/:id/actions?days=7` | Completed action keys grouped by date |
+| `GET` | `/api/shared/:shareToken` | **Public**, rate-limited community air view |
 
-### How Plans & Impact Estimates Are Grounded
+---
 
-1. **Deterministic Risk Engine (`/shared/airRules.js`)**: Computes the household's sensitivity, AQI band, dominant pollutant, and safe/avoid activity windows from real Open-Meteo forecast data.
-2. **Curated Action Catalog (`/shared/actionCatalog.js`)**: Selects tailored actions across routines, indoor hacks, and sustainable swaps. **All cost ranges (in ₹), emissions estimates, health exposure levels, and assumptions live strictly in this catalog.**
-3. **AI Personalization & Safety Guards (`server/src/services/planService.js`)**: Gemini personalizes the wording and translates into English, Hindi, or Kannada using only the engine summary and selected catalog items. Server-side guards strip unknown keys, preserve catalog impact numbers/windows verbatim, and reject any banned medical or inaccurate mask claims (falling back to the deterministic catalog if needed). Every plan generation logs `[PLAN] source=gemini|fallback language=...` on the server without personal data.
+## Testing & Coverage
 
-### Air Quality Data Note
-
-Air quality readings and 48-hour forecasts are fetched server-side from the **Open-Meteo Air Quality API** with a 15-minute coordinate-rounded cache and 8-second timeout. Values are **modeled estimates on the US AQI scale** and may differ from local ground monitoring stations such as CPCB.
-
-## Project Structure
-
+```bash
+npm run lint      # ESLint across client & server (0 warnings)
+npm test          # Vitest + Testing Library + Supertest + vitest-axe
+npm run coverage  # V8 coverage reports for client & server
+npm run build     # Vite production build
 ```
-├── client/           # React + Vite frontend
-├── server/           # Express API backend
-├── supabase/
-│   └── migrations/   # Postgres migration SQL files
-├── .eslintrc.json
-├── .prettierrc
-└── README.md
-```
+
+**Latest Verified Totals**:
+- **Client**: 9 test files, 33 tests passing (including `vitest-axe` automated accessibility checks on Landing, Setup, Today, Plan, and CommunityShare with 0 violations); **55.47% statements / 58.31% lines** overall (`PlanCategoryView.jsx` 100%, `RecommendationCard.jsx` 93.75%, `Impact.jsx` 92.1%).
+- **Server**: 12 test files, 51 tests passing (risk engine, catalog & selector, impact aggregator, AI client & merge guards, Open-Meteo service, households/plans/actions/shared APIs); **81.28% statements / 84.44% lines** overall (services **94.01% statements / 95.42% lines**).
+
+---
+
+## Setup & Deployment
+
+### Environment Variables
+
+- **Frontend (`client/.env`)**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL`
+- **Backend (`server/.env`)**: `PORT`, `CORS_ORIGIN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`
+
+### Database Migration
+
+Apply `supabase/migrations/00002_saans_schema.sql` in the Supabase SQL Editor (creates `aq_households`, `aq_plans`, `aq_actions` with RLS enabled without modifying existing tables).
+
+### Deployment Notes
+
+- **Frontend**: Deploy `client/` to Vercel (`client/vercel.json` handles SPA rewrites).
+- **Backend**: Deploy `server/` to Render, Railway, or Cloud Run. Note: Render's free tier may spin down when idle and take up to ~1 minute to wake on the first request.
 
 ## License
 

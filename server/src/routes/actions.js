@@ -4,10 +4,15 @@ import { supabaseAdmin } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { ACTION_CATALOG_BY_KEY } from '../../../shared/actionCatalog.js';
 import { getLocalPlanDate } from '../services/planService.js';
+import {
+  parseUuidOrRespond,
+  sendValidationError,
+  sendNotFound,
+  loadOwnedHousehold,
+} from './routeHelpers.js';
 
 export const actionsRouter = Router({ mergeParams: true });
 
-const uuidSchema = z.string().uuid('Invalid household ID format');
 const validKeys = Object.keys(ACTION_CATALOG_BY_KEY);
 
 const actionBodySchema = z.object({
@@ -23,46 +28,23 @@ const daysQuerySchema = z.object({
 
 actionsRouter.use(requireAuth);
 
-async function loadOwnedHousehold(householdId, userId) {
-  const { data, error } = await supabaseAdmin
-    .from('aq_households')
-    .select('id, timezone')
-    .eq('id', householdId)
-    .eq('owner_id', userId)
-    .maybeSingle();
-
-  if (error) throw error;
-  return data;
-}
-
 /**
  * POST /api/households/:id/actions
  * Marks an action as completed today (idempotent per household, key, and date).
  */
 actionsRouter.post('/', async (req, res, next) => {
   try {
-    const idCheck = uuidSchema.safeParse(req.params.id);
-    if (!idCheck.success) {
-      return res.status(400).json({
-        success: false,
-        error: { message: idCheck.error.issues[0]?.message, code: 'VALIDATION_ERROR' },
-      });
-    }
+    const householdId = parseUuidOrRespond(req.params.id, res);
+    if (!householdId) return undefined;
 
     const bodyCheck = actionBodySchema.safeParse(req.body);
     if (!bodyCheck.success) {
-      return res.status(400).json({
-        success: false,
-        error: { message: bodyCheck.error.issues[0]?.message, code: 'VALIDATION_ERROR' },
-      });
+      return sendValidationError(res, bodyCheck.error);
     }
 
-    const household = await loadOwnedHousehold(idCheck.data, req.user.id);
+    const household = await loadOwnedHousehold(householdId, req.user.id, 'id, timezone');
     if (!household) {
-      return res.status(404).json({
-        success: false,
-        error: { message: 'Household not found', code: 'NOT_FOUND' },
-      });
+      return sendNotFound(res);
     }
 
     const today = getLocalPlanDate(household.timezone);
@@ -104,28 +86,17 @@ actionsRouter.post('/', async (req, res, next) => {
  */
 actionsRouter.delete('/:actionKey', async (req, res, next) => {
   try {
-    const idCheck = uuidSchema.safeParse(req.params.id);
-    if (!idCheck.success) {
-      return res.status(400).json({
-        success: false,
-        error: { message: idCheck.error.issues[0]?.message, code: 'VALIDATION_ERROR' },
-      });
-    }
+    const householdId = parseUuidOrRespond(req.params.id, res);
+    if (!householdId) return undefined;
 
     const keyCheck = actionBodySchema.safeParse({ action_key: req.params.actionKey });
     if (!keyCheck.success) {
-      return res.status(400).json({
-        success: false,
-        error: { message: keyCheck.error.issues[0]?.message, code: 'VALIDATION_ERROR' },
-      });
+      return sendValidationError(res, keyCheck.error);
     }
 
-    const household = await loadOwnedHousehold(idCheck.data, req.user.id);
+    const household = await loadOwnedHousehold(householdId, req.user.id, 'id, timezone');
     if (!household) {
-      return res.status(404).json({
-        success: false,
-        error: { message: 'Household not found', code: 'NOT_FOUND' },
-      });
+      return sendNotFound(res);
     }
 
     const today = getLocalPlanDate(household.timezone);
@@ -153,28 +124,17 @@ actionsRouter.delete('/:actionKey', async (req, res, next) => {
  */
 actionsRouter.get('/', async (req, res, next) => {
   try {
-    const idCheck = uuidSchema.safeParse(req.params.id);
-    if (!idCheck.success) {
-      return res.status(400).json({
-        success: false,
-        error: { message: idCheck.error.issues[0]?.message, code: 'VALIDATION_ERROR' },
-      });
-    }
+    const householdId = parseUuidOrRespond(req.params.id, res);
+    if (!householdId) return undefined;
 
     const qCheck = daysQuerySchema.safeParse(req.query);
     if (!qCheck.success) {
-      return res.status(400).json({
-        success: false,
-        error: { message: qCheck.error.issues[0]?.message, code: 'VALIDATION_ERROR' },
-      });
+      return sendValidationError(res, qCheck.error);
     }
 
-    const household = await loadOwnedHousehold(idCheck.data, req.user.id);
+    const household = await loadOwnedHousehold(householdId, req.user.id, 'id, timezone');
     if (!household) {
-      return res.status(404).json({
-        success: false,
-        error: { message: 'Household not found', code: 'NOT_FOUND' },
-      });
+      return sendNotFound(res);
     }
 
     const today = getLocalPlanDate(household.timezone);

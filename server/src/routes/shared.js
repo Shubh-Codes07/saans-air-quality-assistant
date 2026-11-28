@@ -2,14 +2,15 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { fetchAirQuality } from '../services/airDataService.js';
+import { SHARED_RATE_LIMIT, TODAY_HOURS } from '../config/constants.js';
 import { classifyAqi, findSafeWindows, summarizeDay } from '../../../shared/airRules.js';
 import { ACTION_CATALOG_BY_KEY } from '../../../shared/actionCatalog.js';
 
 export const sharedRouter = Router();
 
 const sharedLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 60,
+  windowMs: SHARED_RATE_LIMIT.windowMs,
+  max: SHARED_RATE_LIMIT.max,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -89,7 +90,7 @@ sharedRouter.get('/:shareToken', sharedLimiter, async (req, res, next) => {
       });
     }
 
-    const next24h = air.hourly.slice(0, 24);
+    const next24h = air.hourly.slice(0, TODAY_HOURS);
     const summary = summarizeDay(next24h, STANDARD_HOUSEHOLD);
     const currentCls = classifyAqi(air.current?.aqi);
 

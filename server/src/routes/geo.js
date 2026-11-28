@@ -3,12 +3,13 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { searchCities } from '../services/airDataService.js';
+import { GEO_SEARCH_RATE_LIMIT } from '../config/constants.js';
 
 export const geoRouter = Router();
 
 const geoSearchLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 30,
+  windowMs: GEO_SEARCH_RATE_LIMIT.windowMs,
+  max: GEO_SEARCH_RATE_LIMIT.max,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => req.user?.id || ipKeyGenerator(req.ip),

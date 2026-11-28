@@ -3,12 +3,17 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/requireAuth.js';
+import { AI_PLAN_RATE_LIMIT } from '../config/constants.js';
 import { PREFERRED_LANGUAGES } from '../../../shared/householdSchemas.js';
 import { generateOrGetHouseholdPlan, getLocalPlanDate } from '../services/planService.js';
+import {
+  parseUuidOrRespond,
+  sendValidationError,
+  sendNotFound,
+  loadOwnedHousehold,
+} from './routeHelpers.js';
 
 export const plansRouter = Router({ mergeParams: true });
-
-const uuidSchema = z.string().uuid('Invalid household ID format');
 
 const planBodySchema = z.object({
   language: z.enum(PREFERRED_LANGUAGES).optional(),
@@ -16,8 +21,8 @@ const planBodySchema = z.object({
 });
 
 const aiPlanLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 30,
+  windowMs: AI_PLAN_RATE_LIMIT.windowMs,
+  max: AI_PLAN_RATE_LIMIT.max,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => `${req.user?.id || 'anon'}:${ipKeyGenerator(req.ip)}`,
@@ -32,46 +37,23 @@ const aiPlanLimiter = rateLimit({
 
 plansRouter.use(requireAuth);
 
-async function loadOwnedHousehold(householdId, userId) {
-  const { data, error } = await supabaseAdmin
-    .from('aq_households')
-    .select('*')
-    .eq('id', householdId)
-    .eq('owner_id', userId)
-    .maybeSingle();
-
-  if (error) throw error;
-  return data;
-}
-
 /**
  * POST /api/households/:id/plan
  * Generates (or returns cached <3h) personalized air quality plan.
  */
 plansRouter.post('/', aiPlanLimiter, async (req, res, next) => {
   try {
-    const idCheck = uuidSchema.safeParse(req.params.id);
-    if (!idCheck.success) {
-      return res.status(400).json({
-        success: false,
-        error: { message: idCheck.error.issues[0]?.message, code: 'VALIDATION_ERROR' },
-      });
-    }
+    const householdId = parseUuidOrRespond(req.params.id, res);
+    if (!householdId) return undefined;
 
     const bodyCheck = planBodySchema.safeParse(req.body || {});
     if (!bodyCheck.success) {
-      return res.status(400).json({
-        success: false,
-        error: { message: bodyCheck.error.issues[0]?.message, code: 'VALIDATION_ERROR' },
-      });
+      return sendValidationError(res, bodyCheck.error);
     }
 
-    const household = await loadOwnedHousehold(idCheck.data, req.user.id);
+    const household = await loadOwnedHousehold(householdId, req.user.id);
     if (!household) {
-      return res.status(404).json({
-        success: false,
-        error: { message: 'Household not found', code: 'NOT_FOUND' },
-      });
+      return sendNotFound(res);
     }
 
     const plan = await generateOrGetHouseholdPlan({
@@ -93,20 +75,12 @@ plansRouter.post('/', aiPlanLimiter, async (req, res, next) => {
  */
 plansRouter.get('/', async (req, res, next) => {
   try {
-    const idCheck = uuidSchema.safeParse(req.params.id);
-    if (!idCheck.success) {
-      return res.status(400).json({
-        success: false,
-        error: { message: idCheck.error.issues[0]?.message, code: 'VALIDATION_ERROR' },
-      });
-    }
+    const householdId = parseUuidOrRespond(req.params.id, res);
+    if (!householdId) return undefined;
 
-    const household = await loadOwnedHousehold(idCheck.data, req.user.id);
+    const household = await loadOwnedHousehold(householdId, req.user.id);
     if (!household) {
-      return res.status(404).json({
-        success: false,
-        error: { message: 'Household not found', code: 'NOT_FOUND' },
-      });
+      return sendNotFound(res);
     }
 
     const langParam = req.query.language;
