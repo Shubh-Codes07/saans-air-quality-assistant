@@ -4,16 +4,11 @@ import { useHouseholdPlan } from '../../hooks/useHouseholdPlan';
 import { useHousehold } from '../../context/HouseholdContext';
 import { useSlowLoading } from '../../hooks/useSlowLoading';
 import { formatFetchedAt } from '../../lib/dateFormat';
+import { LANGUAGE_OPTIONS } from '../../lib/languages';
 import RecommendationCard from '../RecommendationCard/RecommendationCard';
 import SlowServerNotice from '../SlowServerNotice/SlowServerNotice';
 import { Button, Card, Select, Skeleton } from '../ui';
 import styles from './PlanCategoryView.module.css';
-
-const LANGUAGE_OPTIONS = [
-  { value: 'en', label: 'English' },
-  { value: 'hi', label: 'हिन्दी (Hindi)' },
-  { value: 'kn', label: 'ಕನ್ನಡ (Kannada)' },
-];
 
 /**
  * Shared view for Plan (routines), Indoor, and Swaps pages.

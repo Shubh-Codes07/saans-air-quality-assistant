@@ -283,6 +283,24 @@ function groupContiguousHours(items) {
 }
 
 /**
+ * Extracts up to 24 valid hourly readings with finite numeric AQI values,
+ * preserving each entry's original horizon index so null gaps break contiguous windows.
+ *
+ * @param {Array<Object>} hourly
+ * @returns {Array<{ hour: Object, index: number }>}
+ */
+function getValidHorizonHours(hourly) {
+  const horizon = Array.isArray(hourly) ? hourly.slice(0, 24) : [];
+  const valid = [];
+  horizon.forEach((h, index) => {
+    if (h && h.aqi !== null && h.aqi !== undefined && Number.isFinite(Number(h.aqi))) {
+      valid.push({ hour: h, index });
+    }
+  });
+  return valid;
+}
+
+/**
  * Finds acceptable and avoid time windows within the next 24 hours for a given activity.
  *
  * @param {import('./types.js').HourlyAir[]} hourly - Hourly air forecast array (local time)
@@ -298,15 +316,10 @@ function groupContiguousHours(items) {
  */
 export function findSafeWindows(hourly, household, activity = 'commute') {
   const maxBandIndex = ACTIVITY_MAX_EFFECTIVE_BAND[activity] ?? 2;
-  const horizon = Array.isArray(hourly) ? hourly.slice(0, 24) : [];
-
-  const validHours = [];
-  horizon.forEach((h, index) => {
-    if (h && h.aqi !== null && h.aqi !== undefined && Number.isFinite(Number(h.aqi))) {
-      const numericAqi = Math.max(0, Number(h.aqi));
-      const { effectiveIndex } = getEffectiveClassification(numericAqi, household);
-      validHours.push({ index, time: h.time, aqi: numericAqi, effectiveIndex });
-    }
+  const validHours = getValidHorizonHours(hourly).map(({ hour: h, index }) => {
+    const numericAqi = Math.max(0, Number(h.aqi));
+    const { effectiveIndex } = getEffectiveClassification(numericAqi, household);
+    return { index, time: h.time, aqi: numericAqi, effectiveIndex };
   });
 
   if (validHours.length === 0) {
@@ -375,10 +388,7 @@ export function findSafeWindows(hourly, household, activity = 'commute') {
  */
 export function summarizeDay(hourly, household) {
   const sensitivity = householdSensitivity(household);
-  const horizon = Array.isArray(hourly) ? hourly.slice(0, 24) : [];
-  const valid = horizon.filter(
-    (h) => h && h.aqi !== null && h.aqi !== undefined && Number.isFinite(Number(h.aqi)),
-  );
+  const valid = getValidHorizonHours(hourly).map(({ hour }) => hour);
 
   if (valid.length === 0) {
     return {
@@ -448,5 +458,26 @@ export function summarizeDay(hourly, household) {
     riskLevel,
     reason,
   };
+}
+
+/**
+ * Evaluates the 24h day summary and safe/avoid windows for all standard activities.
+ *
+ * @param {Array<Object>} hourly
+ * @param {Object} household
+ * @returns {{ summary: ReturnType<typeof summarizeDay>, windows: Record<string, ReturnType<typeof findSafeWindows>> }}
+ */
+export function evaluateAirWindows(hourly, household) {
+  const horizon = Array.isArray(hourly) ? hourly.slice(0, 24) : [];
+  const summary = summarizeDay(horizon, household);
+  const windows = {};
+  for (const activity of ACTIVITIES) {
+    windows[activity] = findSafeWindows(
+      horizon,
+      household,
+      /** @type {'outdoor_exercise'|'commute'|'kids_outdoor_play'|'ventilation'} */ (activity),
+    );
+  }
+  return { summary, windows };
 }
 

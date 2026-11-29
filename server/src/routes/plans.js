@@ -5,7 +5,11 @@ import { supabaseAdmin } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { AI_PLAN_RATE_LIMIT } from '../config/constants.js';
 import { PREFERRED_LANGUAGES } from '../../../shared/householdSchemas.js';
-import { generateOrGetHouseholdPlan, getLocalPlanDate } from '../services/planService.js';
+import {
+  generateOrGetHouseholdPlan,
+  getLocalPlanDate,
+  formatStoredPlanResponse,
+} from '../services/planService.js';
 import {
   assertValidUuid,
   createValidationError,
@@ -109,13 +113,7 @@ plansRouter.get('/', async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      data: {
-        ...existing.plan,
-        source: existing.source,
-        created_at: existing.created_at,
-        plan_date: existing.plan_date,
-        language: existing.preferred_language,
-      },
+      data: formatStoredPlanResponse(existing),
     });
   } catch (err) {
     return next(err);

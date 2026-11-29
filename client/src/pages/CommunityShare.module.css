@@ -177,3 +177,11 @@
   padding-top: var(--space-2);
 }
 
+
+.statusMessage {
+  margin-top: var(--space-2);
+}
+
+.statusActions {
+  margin-top: var(--space-4);
+}

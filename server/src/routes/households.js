@@ -2,19 +2,23 @@ import crypto from 'crypto';
 import { Router } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { supabaseAdmin } from '../lib/supabase.js';
+import { AppError } from '../lib/errors.js';
 import { requireAuth } from '../middleware/requireAuth.js';
-import { fetchAirQuality } from '../services/airDataService.js';
+import { getHouseholdTodayReport } from '../services/todayService.js';
 import {
   HOUSEHOLDS_RATE_LIMIT,
   MAX_HOUSEHOLDS_PER_USER,
   SHARE_TOKEN_BYTES,
-  TODAY_HOURS,
 } from '../config/constants.js';
 import { householdSchema, householdUpdateSchema } from '../../../shared/householdSchemas.js';
-import { ACTIVITIES, findSafeWindows, summarizeDay } from '../../../shared/airRules.js';
 import { plansRouter } from './plans.js';
 import { actionsRouter } from './actions.js';
-import { parseUuidOrRespond, sendValidationError, sendNotFound } from './routeHelpers.js';
+import {
+  assertValidUuid,
+  createValidationError,
+  createNotFoundError,
+  loadOwnedHousehold,
+} from './routeHelpers.js';
 
 export const householdsRouter = Router();
 
@@ -66,7 +70,7 @@ householdsRouter.post('/', async (req, res, next) => {
   try {
     const parsed = householdSchema.safeParse(req.body);
     if (!parsed.success) {
-      return sendValidationError(res, parsed.error);
+      return next(createValidationError(parsed.error));
     }
 
     const { count, error: countError } = await supabaseAdmin
@@ -145,22 +149,11 @@ householdsRouter.get('/', async (req, res, next) => {
  */
 householdsRouter.get('/:id', async (req, res, next) => {
   try {
-    const householdId = parseUuidOrRespond(req.params.id, res);
-    if (!householdId) return undefined;
+    const householdId = assertValidUuid(req.params.id);
 
-    const { data, error } = await supabaseAdmin
-      .from('aq_households')
-      .select(HOUSEHOLD_SAFE_FIELDS)
-      .eq('id', householdId)
-      .eq('owner_id', req.user.id)
-      .maybeSingle();
-
-    if (error) {
-      throw error;
-    }
-
+    const data = await loadOwnedHousehold(householdId, req.user.id, HOUSEHOLD_SAFE_FIELDS);
     if (!data) {
-      return sendNotFound(res);
+      return next(createNotFoundError());
     }
 
     return res.status(200).json({
@@ -178,32 +171,19 @@ householdsRouter.get('/:id', async (req, res, next) => {
  */
 householdsRouter.patch('/:id', async (req, res, next) => {
   try {
-    const householdId = parseUuidOrRespond(req.params.id, res);
-    if (!householdId) return undefined;
+    const householdId = assertValidUuid(req.params.id);
 
     if (!req.body || typeof req.body !== 'object' || Object.keys(req.body).length === 0) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          message: 'No valid fields provided for update',
-          code: 'VALIDATION_ERROR',
-        },
-      });
+      return next(new AppError('No valid fields provided for update', 400, 'VALIDATION_ERROR'));
     }
 
     const parsed = householdUpdateSchema.safeParse(req.body);
     if (!parsed.success) {
-      return sendValidationError(res, parsed.error);
+      return next(createValidationError(parsed.error));
     }
 
     if (Object.keys(parsed.data).length === 0) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          message: 'No valid fields provided for update',
-          code: 'VALIDATION_ERROR',
-        },
-      });
+      return next(new AppError('No valid fields provided for update', 400, 'VALIDATION_ERROR'));
     }
 
     const { data, error } = await supabaseAdmin
@@ -222,7 +202,7 @@ householdsRouter.patch('/:id', async (req, res, next) => {
     }
 
     if (!data) {
-      return sendNotFound(res);
+      return next(createNotFoundError());
     }
 
     return res.status(200).json({
@@ -240,8 +220,7 @@ householdsRouter.patch('/:id', async (req, res, next) => {
  */
 householdsRouter.delete('/:id', async (req, res, next) => {
   try {
-    const householdId = parseUuidOrRespond(req.params.id, res);
-    if (!householdId) return undefined;
+    const householdId = assertValidUuid(req.params.id);
 
     const { data, error } = await supabaseAdmin
       .from('aq_households')
@@ -256,7 +235,7 @@ householdsRouter.delete('/:id', async (req, res, next) => {
     }
 
     if (!data) {
-      return sendNotFound(res);
+      return next(createNotFoundError());
     }
 
     return res.status(200).json({
@@ -274,8 +253,7 @@ householdsRouter.delete('/:id', async (req, res, next) => {
  */
 householdsRouter.post('/:id/regenerate-share-token', async (req, res, next) => {
   try {
-    const householdId = parseUuidOrRespond(req.params.id, res);
-    if (!householdId) return undefined;
+    const householdId = assertValidUuid(req.params.id);
 
     const nextToken = crypto.randomBytes(SHARE_TOKEN_BYTES).toString('hex');
     const { data, error } = await supabaseAdmin
@@ -294,7 +272,7 @@ householdsRouter.post('/:id/regenerate-share-token', async (req, res, next) => {
     }
 
     if (!data) {
-      return sendNotFound(res);
+      return next(createNotFoundError());
     }
 
     return res.status(200).json({
@@ -313,67 +291,17 @@ householdsRouter.post('/:id/regenerate-share-token', async (req, res, next) => {
  */
 householdsRouter.get('/:id/today', async (req, res, next) => {
   try {
-    const householdId = parseUuidOrRespond(req.params.id, res);
-    if (!householdId) return undefined;
+    const householdId = assertValidUuid(req.params.id);
 
-    const { data: household, error } = await supabaseAdmin
-      .from('aq_households')
-      .select(HOUSEHOLD_SAFE_FIELDS)
-      .eq('id', householdId)
-      .eq('owner_id', req.user.id)
-      .maybeSingle();
-
-    if (error) {
-      throw error;
-    }
-
+    const household = await loadOwnedHousehold(householdId, req.user.id, HOUSEHOLD_SAFE_FIELDS);
     if (!household) {
-      return sendNotFound(res);
+      return next(createNotFoundError());
     }
 
-    let air;
-    try {
-      air = await fetchAirQuality(household.latitude, household.longitude, household.timezone);
-    } catch (providerErr) {
-      return res.status(200).json({
-        success: true,
-        data: {
-          household,
-          air: {
-            available: false,
-            source: 'Open-Meteo',
-            message:
-              providerErr.message ||
-              'Air quality data is currently unavailable. Please try again shortly.',
-          },
-          summary: null,
-          windows: null,
-        },
-      });
-    }
-
-    const next24h = air.hourly.slice(0, TODAY_HOURS);
-    const summary = summarizeDay(next24h, household);
-    const windows = {};
-    for (const activity of ACTIVITIES) {
-      windows[activity] = findSafeWindows(next24h, household, activity);
-    }
-
+    const report = await getHouseholdTodayReport(household);
     return res.status(200).json({
       success: true,
-      data: {
-        household,
-        air: {
-          available: true,
-          source: air.source,
-          fetchedAt: air.fetchedAt,
-          timezone: air.timezone,
-          current: air.current,
-          hourly: next24h,
-        },
-        summary,
-        windows,
-      },
+      data: report,
     });
   } catch (err) {
     return next(err);

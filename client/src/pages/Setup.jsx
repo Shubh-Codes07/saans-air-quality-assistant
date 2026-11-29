@@ -1,18 +1,15 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { householdSchema } from '@shared/householdSchemas';
 import { apiFetch } from '../lib/api';
 import { useHousehold } from '../context/HouseholdContext';
-import { useSlowLoading } from '../hooks/useSlowLoading';
 import { Button, Card, ProgressBar, Skeleton } from '../components/ui';
 import SetupLocationStep from './setup/SetupLocationStep';
 import SetupHouseholdStep from './setup/SetupHouseholdStep';
 import SetupLifestyleStep from './setup/SetupLifestyleStep';
 import SetupReviewStep from './setup/SetupReviewStep';
+import { useCitySearch } from './setup/useCitySearch';
 import styles from './Setup.module.css';
-
-/** Debounce delay (ms) for city geocoding search input. */
-const CITY_SEARCH_DEBOUNCE_MS = 350;
 
 const locationStepSchema = householdSchema.pick({
   city_name: true,
@@ -80,6 +77,9 @@ function mapHouseholdToForm(hh) {
   };
 }
 
+/**
+ * Multi-step household setup and edit wizard (location, members, lifestyle, review).
+ */
 export default function Setup() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -93,16 +93,34 @@ export default function Setup() {
   const [submitting, setSubmitting] = useState(false);
   const [loadingEdit, setLoadingEdit] = useState(Boolean(editId));
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState('');
-  const [hasSearched, setHasSearched] = useState(false);
-  const [activeOptionIdx, setActiveOptionIdx] = useState(-1);
-  const isSearchSlow = useSlowLoading(searching);
-
   const stepHeadingRef = useRef(null);
-  const skipNextDebounceRef = useRef(false);
+
+  const applySelectedCity = useCallback((city) => {
+    setForm((prev) => ({
+      ...prev,
+      city_name: city.name,
+      country: city.country || '',
+      latitude: city.latitude,
+      longitude: city.longitude,
+      timezone: city.timezone || 'Asia/Kolkata',
+    }));
+    setErrors((prev) => ({ ...prev, city_name: undefined, latitude: undefined }));
+  }, []);
+
+  const {
+    searchQuery,
+    setSearchQueryProgrammatically,
+    searchResults,
+    searching,
+    isSearchSlow,
+    searchError,
+    hasSearched,
+    activeOptionIdx,
+    handleSelectCity,
+    handleQuickPick,
+    handleSearchChange,
+    handleSearchKeyDown,
+  } = useCitySearch(applySelectedCity);
 
   useEffect(() => {
     document.title = editId ? 'Edit Household — Saans' : 'Household Setup — Saans';
@@ -116,8 +134,7 @@ export default function Setup() {
       const fromContext = households.find((h) => h.id === editId);
       if (fromContext) {
         setForm(mapHouseholdToForm(fromContext));
-        skipNextDebounceRef.current = true;
-        setSearchQuery(fromContext.city_name || '');
+        setSearchQueryProgrammatically(fromContext.city_name || '');
         setLoadingEdit(false);
         return;
       }
@@ -126,8 +143,7 @@ export default function Setup() {
         const res = await apiFetch(`/households/${editId}`);
         if (cancelled) return;
         setForm(mapHouseholdToForm(res.data));
-        skipNextDebounceRef.current = true;
-        setSearchQuery(res.data.city_name || '');
+        setSearchQueryProgrammatically(res.data.city_name || '');
       } catch (err) {
         if (!cancelled) {
           setSubmitError(err.message || 'Unable to load household for editing.');
@@ -141,104 +157,14 @@ export default function Setup() {
     return () => {
       cancelled = true;
     };
-  }, [editId, households]);
+  }, [editId, households, setSearchQueryProgrammatically]);
 
   useEffect(() => {
     stepHeadingRef.current?.focus();
   }, [step]);
 
-  const runCitySearch = async (q) => {
-    const trimmed = q.trim();
-    if (trimmed.length < 2) {
-      setSearchResults([]);
-      setSearchError('');
-      setHasSearched(false);
-      return;
-    }
-
-    setSearching(true);
-    setSearchError('');
-    try {
-      const res = await apiFetch(`/geo/search?q=${encodeURIComponent(trimmed)}`);
-      setSearchResults(res.data || []);
-      setHasSearched(true);
-      setActiveOptionIdx((res.data || []).length > 0 ? 0 : -1);
-    } catch (err) {
-      setSearchError(err.message || 'Unable to search cities right now.');
-      setSearchResults([]);
-      setHasSearched(true);
-    } finally {
-      setSearching(false);
-    }
-  };
-
-  useEffect(() => {
-    if (skipNextDebounceRef.current) {
-      skipNextDebounceRef.current = false;
-      return undefined;
-    }
-    const trimmed = searchQuery.trim();
-    if (trimmed.length < 2) return undefined;
-
-    const timer = setTimeout(() => {
-      runCitySearch(trimmed);
-    }, CITY_SEARCH_DEBOUNCE_MS);
-
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-
   const updateField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleSelectCity = (city) => {
-    skipNextDebounceRef.current = true;
-    setForm((prev) => ({
-      ...prev,
-      city_name: city.name,
-      country: city.country || '',
-      latitude: city.latitude,
-      longitude: city.longitude,
-      timezone: city.timezone || 'Asia/Kolkata',
-    }));
-    setSearchQuery(`${city.name}${city.admin1 ? `, ${city.admin1}` : ''}`);
-    setSearchResults([]);
-    setHasSearched(false);
-    setErrors((prev) => ({ ...prev, city_name: undefined, latitude: undefined }));
-  };
-
-  const handleQuickPick = (cityName) => {
-    skipNextDebounceRef.current = true;
-    setSearchQuery(cityName);
-    runCitySearch(cityName);
-  };
-
-  const handleSearchChange = (e) => {
-    const val = e.target.value;
-    setSearchQuery(val);
-    if (val.trim().length < 2) {
-      setSearchResults([]);
-      setHasSearched(false);
-      setSearchError('');
-    }
-  };
-
-  const handleSearchKeyDown = (e) => {
-    if (searchResults.length === 0) return;
-
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setActiveOptionIdx((prev) => (prev + 1) % searchResults.length);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setActiveOptionIdx((prev) => (prev - 1 + searchResults.length) % searchResults.length);
-    } else if (e.key === 'Enter' && activeOptionIdx >= 0 && searchResults[activeOptionIdx]) {
-      e.preventDefault();
-      handleSelectCity(searchResults[activeOptionIdx]);
-    } else if (e.key === 'Escape') {
-      setSearchResults([]);
-      setHasSearched(false);
-    }
   };
 
   const validateCurrentStep = () => {

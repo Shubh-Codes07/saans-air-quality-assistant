@@ -111,20 +111,21 @@ Test suites cover:
 - **Client contexts, hooks & user flows**: `AuthContext`, `HouseholdContext`, `useHouseholdPlan`, `useTheme`, component branch tests, accessibility (`vitest-axe`), and an end-to-end mocked user flow (`Setup` → `Today` → `Plan` → `Impact`).
 
 **Latest Verified Totals** (enforced via V8 coverage thresholds in `client/vite.config.js` and `server/vitest.config.js`):
-- **Client**: 19 test files, 61 tests passing (including 5 `vitest-axe` checks with 0 violations); **86.47% statements / 87.84% lines** (thresholds: 81% stmts / 82% lines).
-- **Server**: 13 test files, 61 tests passing; **89.41% statements / 91.68% lines** (services **94.01% statements / 95.42% lines**; thresholds: 84% stmts / 86% lines).
+- **Client**: 19 test files, 61 tests passing (including 5 `vitest-axe` checks with 0 violations); **87.44% statements / 88.97% lines** (thresholds: 81% stmts / 82% lines).
+- **Server**: 13 test files, 61 tests passing; **90.36% statements / 92.02% lines** (services **94.18% statements / 95.56% lines**; thresholds: 84% stmts / 86% lines).
 
 ---
 
 ## Project Structure
 
 ```text
-├── .github/workflows/ci.yml  # CI pipeline (lint, typecheck, test, build)
+├── .github/workflows/ci.yml  # CI pipeline (lint, typecheck, test, build, npm audit)
 ├── .editorconfig             # Editor formatting rules matching Prettier
 ├── jsconfig.json             # checkJs / JSDoc static typecheck config
-├── shared/                   # Shared Zod schemas, risk engine, catalog, selector, impact aggregator, JSDoc types
-├── client/                   # React + Vite frontend (pages/setup/*, pages/dashboard/components/*)
-├── server/                   # Express API backend (config/constants, lib/errors, routes/routeHelpers, services)
+├── SECURITY.md               # Security policy & vulnerability disclosure
+├── shared/                   # Shared Zod schemas, risk engine, catalog/ (routines, indoor, swaps), selector, impact aggregator, JSDoc types
+├── client/                   # React + Vite frontend (lib/, hooks/, pages/setup/*, pages/components/*, pages/dashboard/components/*)
+├── server/                   # Express API backend (config/constants, lib/errors, middleware/, routes/routeHelpers, services/)
 └── supabase/migrations/      # Postgres schema & RLS migrations
 ```
 

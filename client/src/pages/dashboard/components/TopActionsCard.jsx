@@ -2,6 +2,9 @@ import { Link } from 'react-router-dom';
 import { Card, Button } from '../../../components/ui';
 import styles from '../Today.module.css';
 
+/**
+ * Preview card on Today showing up to 3 top actions from the household's daily plan.
+ */
 export default function TopActionsCard({ householdId, planPreview }) {
   return (
     <section aria-labelledby="top3-heading">

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/requireAuth.js';
+import { MS_PER_DAY } from '../config/constants.js';
 import { ACTION_CATALOG_BY_KEY } from '../../../shared/actionCatalog.js';
 import { getLocalPlanDate } from '../services/planService.js';
 import {
@@ -135,7 +136,7 @@ actionsRouter.get('/', async (req, res, next) => {
     }
 
     const today = getLocalPlanDate(household.timezone);
-    const sinceDate = new Date(Date.now() - (qCheck.data.days - 1) * 86400000)
+    const sinceDate = new Date(Date.now() - (qCheck.data.days - 1) * MS_PER_DAY)
       .toISOString()
       .slice(0, 10);
 

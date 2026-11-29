@@ -154,7 +154,7 @@ export default function AppShell() {
                 <span className={styles.logoEmoji} aria-hidden="true">
                   🌬️
                 </span>
-                <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 'bold' }}>
+                <span className={styles.mobileBrandText}>
                   Saans
                 </span>
               </Link>
@@ -200,7 +200,7 @@ export default function AppShell() {
 
           {loading ? (
             <div
-              style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}
+              className={styles.loadingStack}
               aria-busy="true"
               aria-label="Loading household"
             >

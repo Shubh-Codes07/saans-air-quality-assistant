@@ -334,3 +334,14 @@
     display: none;
   }
 }
+
+.mobileBrandText {
+  font-family: var(--font-heading);
+  font-weight: bold;
+}
+
+.loadingStack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}

@@ -54,3 +54,6 @@ export const TODAY_HOURS = 24;
 /** 24 random bytes (48 hex chars) for unguessable community share tokens. */
 export const SHARE_TOKEN_BYTES = 24;
 
+/** Milliseconds in one 24-hour day, used for date lookback windows. */
+export const MS_PER_DAY = 24 * 60 * 60 * 1000;
+

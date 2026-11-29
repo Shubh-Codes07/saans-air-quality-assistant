@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useGuestDemo } from '../hooks/useGuestDemo';
 import { apiFetch } from '../lib/api';
 import ThemeToggle from '../components/ThemeToggle/ThemeToggle';
 import HeroAirScene from '../components/HeroAirScene/HeroAirScene';
@@ -45,10 +46,13 @@ const CAPABILITIES = [
   },
 ];
 
+/**
+ * Public Saans landing page with demo sign-in and feature overview.
+ */
 export default function Landing() {
-  const { user, signInAsGuest } = useAuth();
-  const navigate = useNavigate();
-  const [isSigningIn, setIsSigningIn] = useState(false);
+  const { user } = useAuth();
+  const { startDemo, isStartingDemo: isSigningIn } = useGuestDemo();
+  // Remove unused useState import if needed below
 
   useEffect(() => {
     try {
@@ -60,17 +64,7 @@ export default function Landing() {
     apiFetch('/health').catch(() => {});
   }, []);
 
-  const handleTryDemo = async () => {
-    setIsSigningIn(true);
-    try {
-      await signInAsGuest();
-      navigate('/dashboard');
-    } catch {
-      navigate('/login');
-    } finally {
-      setIsSigningIn(false);
-    }
-  };
+  const handleTryDemo = () => startDemo();
 
   return (
     <div className={styles.pageWrapper}>

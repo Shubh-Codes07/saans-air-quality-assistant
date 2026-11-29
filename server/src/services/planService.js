@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { generateStructuredJson } from './aiClient.js';
 import { fetchAirQuality } from './airDataService.js';
 import { PLAN_CACHE_MAX_AGE_MS, TODAY_HOURS } from '../config/constants.js';
-import { ACTIVITIES, findSafeWindows, summarizeDay } from '../../../shared/airRules.js';
+import { ACTIVITIES, evaluateAirWindows } from '../../../shared/airRules.js';
 import { selectActions } from '../../../shared/actionSelector.js';
 import { PREFERRED_LANGUAGES } from '../../../shared/householdSchemas.js';
 
@@ -23,6 +23,7 @@ export const aiPlanOutputSchema = z.object({
     .min(1),
 });
 
+// Safety guardrail: reject LLM responses that give medical/medication advice or claim cloth/surgical masks filter PM2.5.
 const BANNED_CONTENT_PATTERNS = [
   /\b(stop|skip|discontinue|reduce|change|alter)\b.{0,35}\b(medication|medicine|inhaler|steroid|prescription|dose)\b/i,
   /\b(cures?|diagnos(e|is|es)|treats?\s+(asthma|copd|bronchitis|disease))\b/i,
@@ -60,6 +61,44 @@ export function getLocalPlanDate(timezone = 'Asia/Kolkata') {
 }
 
 /**
+ * Formats a single plan action item by combining deterministic catalog metadata
+ * with optional AI-personalized text overrides.
+ *
+ * @param {Object} catalogItem
+ * @param {Object|null} [aiItem=null]
+ * @returns {Object}
+ */
+function formatPlanItem(catalogItem, aiItem = null) {
+  return {
+    key: catalogItem.key,
+    category: catalogItem.category,
+    title: aiItem?.title || catalogItem.title_en,
+    action: aiItem?.action || catalogItem.action_en,
+    why_it_helps: aiItem?.why_it_helps || catalogItem.why_it_helps_en,
+    personal_note: aiItem?.personal_note || '',
+    effort: catalogItem.effort,
+    when_text: catalogItem.when_text || null,
+    impact: catalogItem.impact,
+  };
+}
+
+/**
+ * Shapes a stored `aq_plans` row into the standard API DailyPlan response.
+ *
+ * @param {Object} row
+ * @returns {import('../../../shared/types.js').DailyPlan}
+ */
+export function formatStoredPlanResponse(row) {
+  return {
+    ...row.plan,
+    source: row.source,
+    created_at: row.created_at,
+    plan_date: row.plan_date,
+    language: row.preferred_language,
+  };
+}
+
+/**
  * Builds a deterministic fallback plan from the engine summary and catalog English text.
  *
  * @param {Object} household
@@ -80,25 +119,13 @@ export function buildFallbackPlan(household, summary, selected, language = 'en')
     summary?.reason ||
     'Follow the recommended time windows, indoor air fixes, and low-emission swaps tailored to your household.';
 
-  const mapItem = (item) => ({
-    key: item.key,
-    category: item.category,
-    title: item.title_en,
-    action: item.action_en,
-    why_it_helps: item.why_it_helps_en,
-    personal_note: '',
-    effort: item.effort,
-    when_text: item.when_text || null,
-    impact: item.impact,
-  });
-
   return {
     headline,
     summary: summaryText,
     top_3_keys: selected.top_3.map((i) => i.key),
-    routines: selected.routines.map(mapItem),
-    indoor: selected.indoor.map(mapItem),
-    swaps: selected.swaps.map(mapItem),
+    routines: selected.routines.map((item) => formatPlanItem(item)),
+    indoor: selected.indoor.map((item) => formatPlanItem(item)),
+    swaps: selected.swaps.map((item) => formatPlanItem(item)),
     language,
     language_note:
       language !== 'en'
@@ -141,20 +168,7 @@ export function mergeAndGuardAiPlan(aiData, household, summary, selected, langua
   }
 
   const mergeCategory = (items) =>
-    items.map((catItem) => {
-      const aiItem = aiByKey.get(catItem.key);
-      return {
-        key: catItem.key,
-        category: catItem.category,
-        title: aiItem?.title || catItem.title_en,
-        action: aiItem?.action || catItem.action_en,
-        why_it_helps: aiItem?.why_it_helps || catItem.why_it_helps_en,
-        personal_note: aiItem?.personal_note || '',
-        effort: catItem.effort,
-        when_text: catItem.when_text || null,
-        impact: catItem.impact,
-      };
-    });
+    items.map((catItem) => formatPlanItem(catItem, aiByKey.get(catItem.key) || null));
 
   const filteredTop3 = aiData.top_3_keys.filter((k) => validKeySet.has(k));
   const top3Keys =
@@ -281,13 +295,7 @@ export async function generateOrGetHouseholdPlan({
       const ageMs = Date.now() - new Date(existing.created_at).getTime();
       if (ageMs < PLAN_CACHE_MAX_AGE_MS) {
         console.info(`[PLAN] source=${existing.source} language=${resolvedLang} cached=true`);
-        return {
-          ...existing.plan,
-          source: existing.source,
-          created_at: existing.created_at,
-          plan_date: existing.plan_date,
-          language: existing.preferred_language,
-        };
+        return formatStoredPlanResponse(existing);
       }
     }
   }
@@ -307,15 +315,7 @@ export async function generateOrGetHouseholdPlan({
     next24h = [];
   }
 
-  const summary = summarizeDay(next24h, household);
-  const windows = {};
-  for (const act of ACTIVITIES) {
-    windows[act] = findSafeWindows(
-      next24h,
-      household,
-      /** @type {'outdoor_exercise'|'commute'|'kids_outdoor_play'|'ventilation'} */ (act),
-    );
-  }
+  const { summary, windows } = evaluateAirWindows(next24h, household);
 
   const selected = selectActions(household, summary, windows);
   const prompt = buildPlanPrompt(household, summary, windows, selected, resolvedLang);
@@ -360,12 +360,6 @@ export async function generateOrGetHouseholdPlan({
     throw upsertError;
   }
 
-  return {
-    ...savedRow.plan,
-    source: savedRow.source,
-    created_at: savedRow.created_at,
-    plan_date: savedRow.plan_date,
-    language: savedRow.preferred_language,
-  };
+  return formatStoredPlanResponse(savedRow);
 }
 

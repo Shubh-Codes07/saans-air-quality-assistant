@@ -1,24 +1,28 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { classifyAqi } from '@shared/airRules';
 import { apiFetch } from '../lib/api';
 import { AQI_BANDS } from '../lib/aqiBands';
-import { formatWindowRange, formatFetchedAt } from '../lib/dateFormat';
-import { useAuth } from '../context/AuthContext';
+import { formatFetchedAt } from '../lib/dateFormat';
+import { useGuestDemo } from '../hooks/useGuestDemo';
 import ThemeToggle from '../components/ThemeToggle/ThemeToggle';
 import { Button, Card, Skeleton, SkipToContent } from '../components/ui';
+import CommunityHero from './components/CommunityHero';
+import CommunityWindows from './components/CommunityWindows';
+import CommunityActions from './components/CommunityActions';
 import styles from './CommunityShare.module.css';
 
+/**
+ * Public, privacy-safe community air quality view accessed via a household share token.
+ */
 export default function CommunityShare() {
   const { shareToken } = useParams();
-  const navigate = useNavigate();
-  const { user, signInAsGuest } = useAuth();
+  const { startDemo, isStartingDemo: startingDemo } = useGuestDemo();
 
   const [payload, setPayload] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [unavailableMsg, setUnavailableMsg] = useState('');
-  const [startingDemo, setStartingDemo] = useState(false);
 
   const loadShared = useCallback(async () => {
     setLoading(true);
@@ -54,21 +58,7 @@ export default function CommunityShare() {
     document.title = city ? `${city} Community Air Plan — Saans` : 'Community Air Plan — Saans';
   }, [payload?.city_name]);
 
-  const handleGetOwnPlan = async () => {
-    if (user) {
-      navigate('/dashboard');
-      return;
-    }
-    setStartingDemo(true);
-    try {
-      await signInAsGuest();
-      navigate('/dashboard');
-    } catch {
-      navigate('/login');
-    } finally {
-      setStartingDemo(false);
-    }
-  };
+  const handleGetOwnPlan = () => startDemo({ skipIfAuthenticated: true });
 
   const air = payload?.air;
   const cls = classifyAqi(air?.current_aqi);
@@ -116,10 +106,10 @@ export default function CommunityShare() {
         {!loading && notFound && (
           <Card>
             <h1>Community link not found</h1>
-            <p className={styles.mutedText} style={{ marginTop: 'var(--space-2)' }}>
+            <p className={`${styles.mutedText} ${styles.statusMessage}`}>
               This share link may have been reset or removed.
             </p>
-            <div style={{ marginTop: 'var(--space-4)' }}>
+            <div className={styles.statusActions}>
               <Button type="button" variant="primary" onClick={handleGetOwnPlan}>
                 Get your own household plan
               </Button>
@@ -134,10 +124,10 @@ export default function CommunityShare() {
                 ? `${payload.city_name} — Air Data Unavailable`
                 : 'Air Data Unavailable'}
             </h1>
-            <p className={styles.mutedText} role="status" style={{ marginTop: 'var(--space-2)' }}>
+            <p className={`${styles.mutedText} ${styles.statusMessage}`} role="status">
               {unavailableMsg || 'Live air quality data is temporarily unavailable.'}
             </p>
-            <div style={{ marginTop: 'var(--space-4)' }}>
+            <div className={styles.statusActions}>
               <Button type="button" variant="primary" onClick={loadShared}>
                 Retry
               </Button>
@@ -157,97 +147,12 @@ export default function CommunityShare() {
               </p>
             </div>
 
-            {/* Hero AQI */}
-            <Card
-              className={styles.heroCard}
-              style={{
-                backgroundColor: `var(${uiBand.bgVar})`,
-                borderColor: `var(${uiBand.borderVar})`,
-                color: `var(${uiBand.fgVar})`,
-              }}
-            >
-              <span className={styles.aqiLabel}>Current US AQI</span>
-              <div className={styles.aqiRow}>
-                <span className={styles.aqiNumber}>{air.current_aqi ?? '—'}</span>
-                <span className={styles.bandBadge}>
-                  <span aria-hidden="true">{uiBand.icon}</span>
-                  <span>{air.band_label || cls.label}</span>
-                </span>
-              </div>
-              <p>{cls.meaning}</p>
-              {air.dominant_pollutant && (
-                <p className={styles.domText}>
-                  Primary pollutant: <strong>{air.dominant_pollutant.label}</strong> (
-                  {air.dominant_pollutant.value} {air.dominant_pollutant.unit})
-                </p>
-              )}
-            </Card>
+            <CommunityHero air={air} cls={cls} uiBand={uiBand} />
 
-            {/* Safe Time Windows */}
-            <section aria-labelledby="comm-windows-heading">
-              <h2 id="comm-windows-heading" className={styles.sectionTitle}>
-                Safe time windows today
-              </h2>
-              <div className={styles.windowsGrid}>
-                {[
-                  { key: 'outdoor_exercise', label: 'Outdoor exercise', icon: '🏃' },
-                  { key: 'ventilation', label: 'Ventilating indoors', icon: '🪟' },
-                ].map((item) => {
-                  const win = payload.windows?.[item.key];
-                  return (
-                    <Card key={item.key}>
-                      <h3 className={styles.windowTitle}>
-                        <span aria-hidden="true">{item.icon}</span> {item.label}
-                      </h3>
-                      {win?.hasSafeWindow && win.safeWindows?.length > 0 ? (
-                        <p className={styles.windowText}>
-                          Best:{' '}
-                          <strong>
-                            {formatWindowRange(
-                              win.safeWindows[0].startLabel,
-                              win.safeWindows[0].endLabel,
-                            )}
-                          </strong>{' '}
-                          (avg AQI {win.safeWindows[0].avgAqi})
-                        </p>
-                      ) : (
-                        <p className={styles.mutedText}>
-                          {win?.message || 'No safe window today under standard thresholds.'}
-                        </p>
-                      )}
-                    </Card>
-                  );
-                })}
-              </div>
-            </section>
+            <CommunityWindows windows={payload.windows} />
 
-            {/* What neighbours can do today */}
-            <section aria-labelledby="neighbours-heading">
-              <h2 id="neighbours-heading" className={styles.sectionTitle}>
-                What neighbours can do today
-              </h2>
-              <div className={styles.actionsList}>
-                {(payload.community_actions || []).map((act) => (
-                  <Card key={act.key} className={styles.actionCard}>
-                    <h3 className={styles.actionTitle}>{act.title}</h3>
-                    <p>{act.action}</p>
-                    <p className={styles.mutedText}>
-                      <strong>Why it helps:</strong> {act.why_it_helps}
-                    </p>
-                    <div className={styles.impactRow}>
-                      <span className={styles.impactPill}>
-                        Health (est.): {act.impact?.health?.summary_en}
-                      </span>
-                      <span className={styles.impactPill}>
-                        Emissions (est.): {act.impact?.emissions?.summary_en}
-                      </span>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            </section>
+            <CommunityActions actions={payload.community_actions} />
 
-            {/* Footer */}
             <footer className={styles.footer}>
               <p className={styles.mutedText}>
                 <strong>Source:</strong> Open-Meteo, modeled estimate, US AQI scale; may differ from

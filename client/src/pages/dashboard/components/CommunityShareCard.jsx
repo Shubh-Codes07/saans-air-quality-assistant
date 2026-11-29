@@ -1,6 +1,9 @@
 import { Card, Button } from '../../../components/ui';
 import styles from '../Today.module.css';
 
+/**
+ * Card allowing a household owner to copy or rotate their public community share link.
+ */
 export default function CommunityShareCard({
   copiedLink,
   confirmReset,
@@ -22,19 +25,11 @@ export default function CommunityShareCard({
           your household details.
         </p>
         {shareError && (
-          <p className={styles.errorText} role="alert" style={{ marginTop: 'var(--space-2)' }}>
+          <p className={`${styles.errorText} ${styles.shareError}`} role="alert">
             {shareError}
           </p>
         )}
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 'var(--space-2)',
-            marginTop: 'var(--space-3)',
-            alignItems: 'center',
-          }}
-        >
+        <div className={styles.shareActions}>
           <Button type="button" variant="primary" size="sm" onClick={onCopyLink}>
             {copiedLink ? '✓ Copied link' : 'Copy link'}
           </Button>

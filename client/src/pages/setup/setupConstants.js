@@ -1,3 +1,7 @@
+import { LANGUAGE_OPTIONS } from '../../lib/languages';
+
+export { LANGUAGE_OPTIONS };
+
 export const POPULAR_CITIES = ['Delhi', 'Mumbai', 'Bengaluru', 'Kolkata', 'Hyderabad', 'Lucknow'];
 
 export const COMMUTE_OPTIONS = [
@@ -28,12 +32,6 @@ export const HOME_OPTIONS = [
   { value: 'apartment', label: 'Apartment / flat' },
   { value: 'independent_house', label: 'Independent house' },
   { value: 'other', label: 'Other' },
-];
-
-export const LANGUAGE_OPTIONS = [
-  { value: 'en', label: 'English' },
-  { value: 'hi', label: 'हिन्दी (Hindi)' },
-  { value: 'kn', label: 'ಕನ್ನಡ (Kannada)' },
 ];
 
 export function labelFor(options, value) {
