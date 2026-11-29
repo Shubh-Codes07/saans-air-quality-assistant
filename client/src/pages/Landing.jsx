@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { apiFetch } from '../lib/api';
 import ThemeToggle from '../components/ThemeToggle/ThemeToggle';
+import HeroAirScene from '../components/HeroAirScene/HeroAirScene';
 import { Button, SkipToContent } from '../components/ui';
 import styles from './Landing.module.css';
+
+const HEALTH_PINGED_KEY = 'saans:health_pinged';
 
 const HOW_IT_WORKS_STEPS = [
   {
@@ -45,6 +49,16 @@ export default function Landing() {
   const { user, signInAsGuest } = useAuth();
   const navigate = useNavigate();
   const [isSigningIn, setIsSigningIn] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(HEALTH_PINGED_KEY)) return;
+      sessionStorage.setItem(HEALTH_PINGED_KEY, '1');
+    } catch {
+      // Proceed if sessionStorage is unavailable
+    }
+    apiFetch('/health').catch(() => {});
+  }, []);
 
   const handleTryDemo = async () => {
     setIsSigningIn(true);
@@ -101,45 +115,49 @@ export default function Landing() {
       <main id="main-content" className={styles.main}>
         {/* Hero */}
         <section className={`${styles.sectionContainer} ${styles.hero}`} aria-labelledby="hero-heading">
-          <div className={styles.heroContent}>
-            <div className={styles.taglineBadge}>
-              <span aria-hidden="true">🌿</span>
-              <span>GenAI Urban Air Quality Assistant</span>
-            </div>
+          <div className={styles.heroGrid}>
+            <div className={styles.heroContent}>
+              <div className={styles.taglineBadge}>
+                <span aria-hidden="true">🌿</span>
+                <span>GenAI Urban Air Quality Assistant</span>
+              </div>
 
-            <h1 id="hero-heading" className={styles.heroHeadline}>
-              Breathe easier, one smart choice at a time.
-            </h1>
+              <h1 id="hero-heading" className={styles.heroHeadline}>
+                Breathe easier, one smart choice at a time.
+              </h1>
 
-            <p className={styles.heroSubline}>
-              Severe winter smog and urban air pollution need more than a raw AQI number. Saans
-              translates live air quality forecasts and your household details into an actionable
-              daily plan—covering safer time windows, indoor air fixes, and realistic low-emission
-              swaps.
-            </p>
+              <p className={styles.heroSubline}>
+                Severe winter smog and urban air pollution need more than a raw AQI number. Saans
+                translates live air quality forecasts and your household details into an actionable
+                daily plan—covering safer time windows, indoor air fixes, and realistic low-emission
+                swaps.
+              </p>
 
-            <div className={styles.heroCtas}>
-              {user ? (
-                <Link to="/dashboard">
-                  <Button variant="accent" size="lg">
-                    Open your dashboard →
+              <div className={styles.heroCtas}>
+                {user ? (
+                  <Link to="/dashboard">
+                    <Button variant="accent" size="lg">
+                      Open your dashboard →
+                    </Button>
+                  </Link>
+                ) : (
+                  <Button
+                    variant="accent"
+                    size="lg"
+                    onClick={handleTryDemo}
+                    disabled={isSigningIn}
+                  >
+                    {isSigningIn ? 'Starting demo...' : 'Try the demo'}
                   </Button>
-                </Link>
-              ) : (
-                <Button
-                  variant="accent"
-                  size="lg"
-                  onClick={handleTryDemo}
-                  disabled={isSigningIn}
-                >
-                  {isSigningIn ? 'Starting demo...' : 'Try the demo'}
-                </Button>
-              )}
+                )}
 
-              <a href="#how-it-works" className={styles.secondaryAnchor}>
-                See how it works
-              </a>
+                <a href="#how-it-works" className={styles.secondaryAnchor}>
+                  See how it works
+                </a>
+              </div>
             </div>
+
+            <HeroAirScene />
           </div>
         </section>
 

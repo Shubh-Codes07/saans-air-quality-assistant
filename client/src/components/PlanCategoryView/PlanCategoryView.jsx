@@ -2,8 +2,10 @@ import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useHouseholdPlan } from '../../hooks/useHouseholdPlan';
 import { useHousehold } from '../../context/HouseholdContext';
+import { useSlowLoading } from '../../hooks/useSlowLoading';
 import { formatFetchedAt } from '../../lib/dateFormat';
 import RecommendationCard from '../RecommendationCard/RecommendationCard';
+import SlowServerNotice from '../SlowServerNotice/SlowServerNotice';
 import { Button, Card, Select, Skeleton } from '../ui';
 import styles from './PlanCategoryView.module.css';
 
@@ -40,6 +42,7 @@ export default function PlanCategoryView({
     retry,
     toggleAction,
   } = useHouseholdPlan(householdId, { autoGenerate: true, initialLanguage });
+  const isPlanSlow = useSlowLoading(loading || generating);
 
   useEffect(() => {
     document.title = `${pageTitle} — Saans`;
@@ -86,6 +89,7 @@ export default function PlanCategoryView({
           <p className={styles.preparingText} role="status">
             Preparing your plan...
           </p>
+          <SlowServerNotice show={isPlanSlow} />
           <Skeleton variant="card" height="160px" />
           <Skeleton variant="card" height="160px" />
         </div>

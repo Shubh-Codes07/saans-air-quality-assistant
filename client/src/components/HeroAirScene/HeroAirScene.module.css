@@ -1,0 +1,159 @@
+.sceneWrapper {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.svgFrame {
+  position: relative;
+  width: 100%;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-border);
+  background: linear-gradient(180deg, var(--color-bg-alt) 0%, var(--color-surface) 100%);
+  overflow: hidden;
+  aspect-ratio: 18 / 11;
+}
+
+.svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.skyline {
+  fill: var(--color-primary);
+  opacity: 0.85;
+}
+
+.breathRingOuter {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  opacity: 0.25;
+  transform-origin: 180px 82px;
+  animation: breathPulse 4s ease-in-out infinite;
+}
+
+.breathRingInner {
+  fill: var(--color-primary);
+  opacity: 0.12;
+  transform-origin: 180px 82px;
+  animation: breathPulse 4s ease-in-out infinite reverse;
+}
+
+.hazeLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 30% 45%,
+    var(--color-text-muted) 0%,
+    transparent 65%
+  );
+  transition: opacity 700ms ease;
+}
+
+.hazeLayerOne {
+  animation: hazeDriftOne 14s ease-in-out infinite alternate;
+}
+
+.hazeLayerTwo {
+  background: radial-gradient(
+    ellipse at 72% 55%,
+    var(--color-accent) 0%,
+    transparent 68%
+  );
+  animation: hazeDriftTwo 18s ease-in-out infinite alternate;
+}
+
+.sceneWrapper--paused .breathRingOuter,
+.sceneWrapper--paused .breathRingInner,
+.sceneWrapper--paused .hazeLayerOne,
+.sceneWrapper--paused .hazeLayerTwo {
+  animation-play-state: paused;
+}
+
+.exampleCard {
+  border: 1px solid;
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: var(--shadow-sm);
+}
+
+.exampleCaption {
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.9;
+}
+
+.exampleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.exampleAqi {
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.exampleBand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+@keyframes breathPulse {
+  0%,
+  100% {
+    transform: scale(0.94);
+    opacity: 0.22;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.42;
+  }
+}
+
+@keyframes hazeDriftOne {
+  0% {
+    transform: translateX(-6%);
+  }
+  100% {
+    transform: translateX(6%);
+  }
+}
+
+@keyframes hazeDriftTwo {
+  0% {
+    transform: translateX(5%);
+  }
+  100% {
+    transform: translateX(-5%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .breathRingOuter,
+  .breathRingInner,
+  .hazeLayerOne,
+  .hazeLayerTwo {
+    animation: none !important;
+  }
+}
+

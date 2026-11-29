@@ -4,6 +4,8 @@ import { classifyAqi } from '@shared/airRules';
 import { apiFetch } from '../../lib/api';
 import { AQI_BANDS } from '../../lib/aqiBands';
 import { formatHourLabel12h, formatWindowRange, formatFetchedAt } from '../../lib/dateFormat';
+import { useSlowLoading } from '../../hooks/useSlowLoading';
+import SlowServerNotice from '../../components/SlowServerNotice/SlowServerNotice';
 import { Card, Button, Skeleton, VisuallyHidden } from '../../components/ui';
 import styles from './Today.module.css';
 
@@ -60,6 +62,7 @@ export default function Today() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resettingToken, setResettingToken] = useState(false);
+  const isTodaySlow = useSlowLoading(loading);
 
   const loadToday = useCallback(async () => {
     if (!isValidId) return;
@@ -101,6 +104,29 @@ export default function Today() {
     document.title = city ? `Today's Air — ${city} — Saans` : "Today's Air — Saans";
   }, [data?.household?.city_name]);
 
+  // Background pre-generation of today's plan once household loads (non-blocking, silent)
+  useEffect(() => {
+    const hhId = data?.household?.id;
+    if (!hhId || planPreview) return undefined;
+    let active = true;
+    apiFetch(`/households/${hhId}/plan`, {
+      method: 'POST',
+      body: JSON.stringify({
+        language: data.household.preferred_language || 'en',
+        force: false,
+      }),
+    })
+      .then((res) => {
+        if (active && Array.isArray(res?.data?.top_3_keys)) {
+          setPlanPreview(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [data?.household?.id, data?.household?.preferred_language, planPreview]);
+
   if (!isValidId) {
     return <Navigate to="/dashboard" replace />;
   }
@@ -109,6 +135,7 @@ export default function Today() {
     return (
       <section aria-busy="true" aria-label="Loading today's air quality" className={styles.stack}>
         <Skeleton variant="title" />
+        <SlowServerNotice show={isTodaySlow} />
         <Skeleton variant="card" height="170px" />
         <Skeleton variant="card" height="140px" />
         <Skeleton variant="card" height="180px" />

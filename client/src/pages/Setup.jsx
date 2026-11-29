@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { householdSchema } from '@shared/householdSchemas';
 import { apiFetch } from '../lib/api';
 import { useHousehold } from '../context/HouseholdContext';
+import { useSlowLoading } from '../hooks/useSlowLoading';
+import SlowServerNotice from '../components/SlowServerNotice/SlowServerNotice';
 import { Button, Card, Input, Select, ProgressBar, Skeleton } from '../components/ui';
 import styles from './Setup.module.css';
 
@@ -115,6 +117,7 @@ export default function Setup() {
   const [searchError, setSearchError] = useState('');
   const [hasSearched, setHasSearched] = useState(false);
   const [activeOptionIdx, setActiveOptionIdx] = useState(-1);
+  const isSearchSlow = useSlowLoading(searching);
 
   const stepHeadingRef = useRef(null);
   const skipNextDebounceRef = useRef(false);
@@ -454,9 +457,12 @@ export default function Setup() {
               />
 
               {searching && (
-                <p className={styles.searchStatus} role="status">
-                  Searching cities...
-                </p>
+                <>
+                  <p className={styles.searchStatus} role="status">
+                    Searching cities...
+                  </p>
+                  <SlowServerNotice show={isSearchSlow} />
+                </>
               )}
 
               {searchError && (

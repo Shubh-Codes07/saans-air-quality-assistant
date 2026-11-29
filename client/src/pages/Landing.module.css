@@ -93,8 +93,23 @@
   padding-bottom: var(--space-4);
 }
 
+.heroGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-8);
+}
+
+@media (min-width: 900px) {
+  .heroGrid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: var(--space-10);
+  }
+}
+
 .heroContent {
   max-width: 760px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
