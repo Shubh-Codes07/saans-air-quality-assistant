@@ -12,6 +12,7 @@ export function errorHandler(err, req, res, _next) {
     error: {
       message: err.isOperational ? err.message : 'An unexpected error occurred. Please try again.',
       code: err.code || 'INTERNAL_ERROR',
+      ...(err.isOperational && err.issues && { issues: err.issues }),
       ...(env.NODE_ENV === 'development' && {
         detail: err.message,
         stack: err.stack,

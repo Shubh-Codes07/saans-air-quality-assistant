@@ -5,54 +5,13 @@ import { supabaseAdmin } from '../lib/supabase.js';
 import { env } from '../config/env.js';
 import { clearAirQualityCache } from '../services/airDataService.js';
 import { ACTION_CATALOG_BY_KEY } from '../../../shared/actionCatalog.js';
-
-const HH_ID = '11111111-1111-4111-8111-111111111111';
-
-const sampleHousehold = {
-  id: HH_ID,
-  owner_id: 'owner-1',
-  city_name: 'Delhi',
-  country: 'India',
-  latitude: 28.65,
-  longitude: 77.23,
-  timezone: 'Asia/Kolkata',
-  has_children: true,
-  has_elderly: false,
-  has_breathing_sensitivity: false,
-  commute_mode: 'public_transport',
-  cooking_fuel: 'png',
-  heating_method: 'none',
-  has_air_purifier: false,
-  home_type: 'apartment',
-  preferred_language: 'en',
-};
-
-function mockOpenMeteoFetch() {
-  const times = Array.from({ length: 24 }, (_, i) => `2026-11-29T${String(i).padStart(2, '0')}:00`);
-  return {
-    ok: true,
-    status: 200,
-    json: async () => ({
-      timezone: 'Asia/Kolkata',
-      current: { time: '2026-11-29T09:00', pm2_5: 80, us_aqi: 165 },
-      hourly: {
-        time: times,
-        pm2_5: times.map(() => 75),
-        us_aqi: times.map(() => 165),
-      },
-    }),
-  };
-}
-
-function mockGeminiResponse(payloadObj) {
-  return {
-    ok: true,
-    status: 200,
-    json: async () => ({
-      candidates: [{ content: { parts: [{ text: JSON.stringify(payloadObj) }] } }],
-    }),
-  };
-}
+import {
+  SAMPLE_HOUSEHOLD_ID as HH_ID,
+  SAMPLE_HOUSEHOLD as sampleHousehold,
+  mockOpenMeteoFetch,
+  mockGeminiJsonResponse as mockGeminiResponse,
+  mockHouseholdLookupChain,
+} from './helpers/mockData.js';
 
 describe('Plan & Actions APIs', () => {
   beforeEach(() => {
@@ -315,6 +274,60 @@ describe('Plan & Actions APIs', () => {
       .delete(`/api/households/${HH_ID}/actions/wet_mop_damp_dust`)
       .set('Authorization', 'Bearer valid');
     expect(delRes.status).toBe(200);
+  });
+
+  it('GET /api/households/:id/plan returns 404 PLAN_NOT_FOUND when missing and 200 when present', async () => {
+    vi.spyOn(supabaseAdmin, 'from').mockImplementation((table) => {
+      if (table === 'aq_households') return mockHouseholdLookupChain(sampleHousehold);
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValueOnce({ data: null, error: null }),
+              }),
+            }),
+          }),
+        }),
+      };
+    });
+
+    const missRes = await request(app)
+      .get(`/api/households/${HH_ID}/plan?language=en`)
+      .set('Authorization', 'Bearer valid');
+    expect(missRes.status).toBe(404);
+    expect(missRes.body.error.code).toBe('PLAN_NOT_FOUND');
+
+    vi.spyOn(supabaseAdmin, 'from').mockImplementation((table) => {
+      if (table === 'aq_households') return mockHouseholdLookupChain(sampleHousehold);
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValueOnce({
+                  data: {
+                    plan: { headline: 'Stored Plan', summary: 'Stored', top_3_keys: [] },
+                    source: 'gemini',
+                    created_at: '2026-11-29T05:00:00Z',
+                    plan_date: '2026-11-29',
+                    preferred_language: 'en',
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        }),
+      };
+    });
+
+    const hitRes = await request(app)
+      .get(`/api/households/${HH_ID}/plan?language=en`)
+      .set('Authorization', 'Bearer valid');
+    expect(hitRes.status).toBe(200);
+    expect(hitRes.body.data.headline).toBe('Stored Plan');
+    expect(hitRes.body.data.source).toBe('gemini');
   });
 });
 

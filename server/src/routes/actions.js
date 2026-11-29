@@ -5,9 +5,9 @@ import { requireAuth } from '../middleware/requireAuth.js';
 import { ACTION_CATALOG_BY_KEY } from '../../../shared/actionCatalog.js';
 import { getLocalPlanDate } from '../services/planService.js';
 import {
-  parseUuidOrRespond,
-  sendValidationError,
-  sendNotFound,
+  assertValidUuid,
+  createValidationError,
+  createNotFoundError,
   loadOwnedHousehold,
 } from './routeHelpers.js';
 
@@ -34,17 +34,16 @@ actionsRouter.use(requireAuth);
  */
 actionsRouter.post('/', async (req, res, next) => {
   try {
-    const householdId = parseUuidOrRespond(req.params.id, res);
-    if (!householdId) return undefined;
+    const householdId = assertValidUuid(req.params.id);
 
     const bodyCheck = actionBodySchema.safeParse(req.body);
     if (!bodyCheck.success) {
-      return sendValidationError(res, bodyCheck.error);
+      return next(createValidationError(bodyCheck.error));
     }
 
     const household = await loadOwnedHousehold(householdId, req.user.id, 'id, timezone');
     if (!household) {
-      return sendNotFound(res);
+      return next(createNotFoundError());
     }
 
     const today = getLocalPlanDate(household.timezone);
@@ -86,17 +85,16 @@ actionsRouter.post('/', async (req, res, next) => {
  */
 actionsRouter.delete('/:actionKey', async (req, res, next) => {
   try {
-    const householdId = parseUuidOrRespond(req.params.id, res);
-    if (!householdId) return undefined;
+    const householdId = assertValidUuid(req.params.id);
 
     const keyCheck = actionBodySchema.safeParse({ action_key: req.params.actionKey });
     if (!keyCheck.success) {
-      return sendValidationError(res, keyCheck.error);
+      return next(createValidationError(keyCheck.error));
     }
 
     const household = await loadOwnedHousehold(householdId, req.user.id, 'id, timezone');
     if (!household) {
-      return sendNotFound(res);
+      return next(createNotFoundError());
     }
 
     const today = getLocalPlanDate(household.timezone);
@@ -124,17 +122,16 @@ actionsRouter.delete('/:actionKey', async (req, res, next) => {
  */
 actionsRouter.get('/', async (req, res, next) => {
   try {
-    const householdId = parseUuidOrRespond(req.params.id, res);
-    if (!householdId) return undefined;
+    const householdId = assertValidUuid(req.params.id);
 
     const qCheck = daysQuerySchema.safeParse(req.query);
     if (!qCheck.success) {
-      return sendValidationError(res, qCheck.error);
+      return next(createValidationError(qCheck.error));
     }
 
     const household = await loadOwnedHousehold(householdId, req.user.id, 'id, timezone');
     if (!household) {
-      return sendNotFound(res);
+      return next(createNotFoundError());
     }
 
     const today = getLocalPlanDate(household.timezone);

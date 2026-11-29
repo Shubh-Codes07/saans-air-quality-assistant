@@ -15,9 +15,13 @@
     "coverage": "npm run coverage:client && npm run coverage:server",
     "lint:client": "npm --prefix client run lint",
     "lint:server": "npm --prefix server run lint",
-    "lint": "npm run lint:client && npm run lint:server"
+    "lint": "npm run lint:client && npm run lint:server",
+    "typecheck": "tsc -p jsconfig.json --noEmit"
   },
   "dependencies": {
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
   }
 }

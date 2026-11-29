@@ -100,16 +100,16 @@ function formatWhenText(windowResult) {
  * (4 routines, 4 indoor, 3 swaps) plus top_3 for today.
  * All impact numbers and assumptions come exclusively from ACTION_CATALOG.
  *
- * @param {Object} household - Coarse household profile
+ * @param {import('./types.js').Household} household - Coarse household profile
  * @param {Object|null} summary - Output from summarizeDay
  * @param {Object|null} windows - Map of activity -> findSafeWindows result
  * @returns {{
  *   aqiBand: string,
- *   routines: Array<Object>,
- *   indoor: Array<Object>,
- *   swaps: Array<Object>,
- *   allSelected: Array<Object>,
- *   top_3: Array<Object>
+ *   routines: import('./types.js').ActionCatalogEntry[],
+ *   indoor: import('./types.js').ActionCatalogEntry[],
+ *   swaps: import('./types.js').ActionCatalogEntry[],
+ *   allSelected: import('./types.js').ActionCatalogEntry[],
+ *   top_3: import('./types.js').ActionCatalogEntry[]
  * }}
  */
 export function selectActions(household, summary, windows) {

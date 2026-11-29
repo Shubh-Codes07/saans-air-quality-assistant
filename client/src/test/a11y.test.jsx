@@ -16,18 +16,6 @@ const VALID_HH_ID = '11111111-1111-4111-8111-111111111111';
 describe('Automated Accessibility (axe) checks', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    Object.defineProperty(window, 'matchMedia', {
-      writable: true,
-      value: vi.fn().mockImplementation((query) => ({
-        matches: false,
-        media: query,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })),
-    });
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       user: null,
       loading: false,

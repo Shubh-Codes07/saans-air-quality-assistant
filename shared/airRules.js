@@ -65,6 +65,16 @@ const POLLUTANT_GUIDELINES = [
 
 export const ACTIVITIES = ['outdoor_exercise', 'commute', 'kids_outdoor_play', 'ventilation'];
 
+/** Local hour range (08:00–18:00) preferred for natural ventilation windows. */
+const DAYTIME_START_HOUR = 8;
+const DAYTIME_END_HOUR = 18;
+
+/** Minimum valid hourly readings required to compute a half-day AQI trend. */
+const MIN_HOURS_FOR_TREND = 4;
+
+/** Minimum AQI point shift between half-day averages to classify as improving or worsening. */
+const TREND_DELTA_THRESHOLD = 10;
+
 /**
  * Max effective band index (0=good .. 5=hazardous) considered acceptable for each activity.
  */
@@ -254,7 +264,7 @@ function groupContiguousHours(items) {
     const maxAqi = Math.max(...aqis);
     const hasDaytimeHour = group.some((g) => {
       const { hour } = parseLocalTimeParts(g.time);
-      return hour >= 8 && hour <= 18;
+      return hour >= DAYTIME_START_HOUR && hour <= DAYTIME_END_HOUR;
     });
 
     return {
@@ -275,8 +285,8 @@ function groupContiguousHours(items) {
 /**
  * Finds acceptable and avoid time windows within the next 24 hours for a given activity.
  *
- * @param {Array<Object>} hourly - Hourly air forecast array (local time)
- * @param {Object} household - Household profile
+ * @param {import('./types.js').HourlyAir[]} hourly - Hourly air forecast array (local time)
+ * @param {import('./types.js').Household} household - Household profile
  * @param {'outdoor_exercise'|'commute'|'kids_outdoor_play'|'ventilation'} activity
  * @returns {{
  *   activity: string,
@@ -396,15 +406,16 @@ export function summarizeDay(hourly, household) {
   const peakHour = formatHourLabel(peakParts.hour);
 
   // Trend: compare first half vs second half of valid 24h readings
+  /** @type {'improving' | 'worsening' | 'steady'} */
   let trend = 'steady';
-  if (valid.length >= 4) {
+  if (valid.length >= MIN_HOURS_FOR_TREND) {
     const mid = Math.floor(valid.length / 2);
     const firstAvg = valid.slice(0, mid).reduce((s, h) => s + Number(h.aqi), 0) / mid;
     const secondAvg =
       valid.slice(mid).reduce((s, h) => s + Number(h.aqi), 0) / (valid.length - mid);
     const diff = secondAvg - firstAvg;
-    if (diff <= -10) trend = 'improving';
-    else if (diff >= 10) trend = 'worsening';
+    if (diff <= -TREND_DELTA_THRESHOLD) trend = 'improving';
+    else if (diff >= TREND_DELTA_THRESHOLD) trend = 'worsening';
   }
 
   const dom = dominantPollutant(peakItem);
@@ -413,6 +424,7 @@ export function summarizeDay(hourly, household) {
   const worstWindow = commuteResult.avoidWindows[0] || null;
 
   const { effectiveIndex } = getEffectiveClassification(peakAqi, household);
+  /** @type {'low' | 'moderate' | 'high' | 'severe'} */
   let riskLevel = 'low';
   if (effectiveIndex <= 0) riskLevel = 'low';
   else if (effectiveIndex === 1) riskLevel = 'moderate';

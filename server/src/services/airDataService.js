@@ -138,13 +138,7 @@ export async function searchCities(query) {
  * @param {number} lat
  * @param {number} lon
  * @param {string} [timezone='auto']
- * @returns {Promise<{
- *   source: string,
- *   fetchedAt: string,
- *   timezone: string,
- *   current: Object,
- *   hourly: Array<Object>
- * }>}
+ * @returns {Promise<import('../../../shared/types.js').AirSnapshot>}
  */
 export async function fetchAirQuality(lat, lon, timezone = 'auto') {
   const cacheKey = `${Number(lat).toFixed(2)},${Number(lon).toFixed(2)}`;

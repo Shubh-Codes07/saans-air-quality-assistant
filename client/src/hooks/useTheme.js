@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 
-const STORAGE_KEY = 'utsav-theme';
+const STORAGE_KEY = 'saans-theme';
 
 /**
  * Theme hook that respects system preference and persists choice.

@@ -80,8 +80,11 @@ export async function generateStructuredJson({
   timeoutMs = AI_REQUEST_TIMEOUT_MS,
 }) {
   const resolveFallback = async () => {
-    const data = typeof fallback === 'function' ? await fallback() : fallback;
-    return { data, source: 'fallback' };
+    const data =
+      typeof fallback === 'function'
+        ? await /** @type {() => T | Promise<T>} */ (fallback)()
+        : fallback;
+    return { data, source: /** @type {'fallback'} */ ('fallback') };
   };
 
   const apiKey = env.GEMINI_API_KEY;
@@ -109,7 +112,7 @@ export async function generateStructuredJson({
       const validation = schema.safeParse(parsedJson);
 
       if (validation.success) {
-        return { data: validation.data, source: 'gemini' };
+        return { data: validation.data, source: /** @type {'gemini'} */ ('gemini') };
       }
 
       lastError = validation.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');

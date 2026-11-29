@@ -1,5 +1,8 @@
 import { ACTION_CATALOG_BY_KEY } from './actionCatalog.js';
 
+/** Average weeks per month used to prorate monthly cost estimates to a 7-day window. */
+const WEEKS_PER_MONTH = 4.33;
+
 /**
  * Converts a catalog item's cost_inr range to a weekly estimate.
  * - 'day': multiplied by completionCount in the week
@@ -23,8 +26,8 @@ function toWeeklyCost(cost, completionCount) {
   }
   if (cost.period === 'month') {
     return {
-      min: Math.round(rawMin / 4.33),
-      max: Math.round(rawMax / 4.33),
+      min: Math.round(rawMin / WEEKS_PER_MONTH),
+      max: Math.round(rawMax / WEEKS_PER_MONTH),
     };
   }
   return {

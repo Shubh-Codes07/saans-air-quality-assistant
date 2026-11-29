@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "types": [],
+    "paths": {
+      "@shared/*": ["./shared/*"]
+    }
+  },
+  "include": [
+    "shared/**/*.js",
+    "server/src/lib/**/*.js",
+    "server/src/services/**/*.js",
+    "server/src/middleware/**/*.js"
+  ],
+  "exclude": ["**/node_modules/**", "**/dist/**", "**/coverage/**", "**/test/**"]
+}

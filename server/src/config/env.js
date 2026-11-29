@@ -20,7 +20,7 @@ const envSchema = z.object({
   GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
 });
 
-const parsed = envSchema.safeParse(process.env);
+const parsed = envSchema.safeParse(/** @type {any} */ (globalThis).process?.env);
 
 if (!parsed.success) {
   console.error('❌ Environment validation failed:');

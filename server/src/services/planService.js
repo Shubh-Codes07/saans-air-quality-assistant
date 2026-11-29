@@ -251,11 +251,11 @@ ${JSON.stringify(dataBlock)}`;
  * Generates or returns a cached daily plan for a household, persisting to aq_plans.
  *
  * @param {Object} params
- * @param {Object} params.household
+ * @param {import('../../../shared/types.js').Household} params.household
  * @param {string} [params.language]
  * @param {boolean} [params.force=false]
  * @param {import('@supabase/supabase-js').SupabaseClient} params.supabase
- * @returns {Promise<Object>}
+ * @returns {Promise<import('../../../shared/types.js').DailyPlan>}
  */
 export async function generateOrGetHouseholdPlan({
   household,
@@ -263,9 +263,9 @@ export async function generateOrGetHouseholdPlan({
   force = false,
   supabase,
 }) {
-  const resolvedLang = PREFERRED_LANGUAGES.includes(language)
-    ? language
-    : household.preferred_language || 'en';
+  const resolvedLang = /** @type {'en'|'hi'|'kn'} */ (
+    PREFERRED_LANGUAGES.includes(language) ? language : household.preferred_language || 'en'
+  );
   const planDate = getLocalPlanDate(household.timezone);
 
   if (!force) {
@@ -310,7 +310,11 @@ export async function generateOrGetHouseholdPlan({
   const summary = summarizeDay(next24h, household);
   const windows = {};
   for (const act of ACTIVITIES) {
-    windows[act] = findSafeWindows(next24h, household, act);
+    windows[act] = findSafeWindows(
+      next24h,
+      household,
+      /** @type {'outdoor_exercise'|'commute'|'kids_outdoor_play'|'ventilation'} */ (act),
+    );
   }
 
   const selected = selectActions(household, summary, windows);

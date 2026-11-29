@@ -4,11 +4,15 @@ import { householdSchema } from '@shared/householdSchemas';
 import { apiFetch } from '../lib/api';
 import { useHousehold } from '../context/HouseholdContext';
 import { useSlowLoading } from '../hooks/useSlowLoading';
-import SlowServerNotice from '../components/SlowServerNotice/SlowServerNotice';
-import { Button, Card, Input, Select, ProgressBar, Skeleton } from '../components/ui';
+import { Button, Card, ProgressBar, Skeleton } from '../components/ui';
+import SetupLocationStep from './setup/SetupLocationStep';
+import SetupHouseholdStep from './setup/SetupHouseholdStep';
+import SetupLifestyleStep from './setup/SetupLifestyleStep';
+import SetupReviewStep from './setup/SetupReviewStep';
 import styles from './Setup.module.css';
 
-const POPULAR_CITIES = ['Delhi', 'Mumbai', 'Bengaluru', 'Kolkata', 'Hyderabad', 'Lucknow'];
+/** Debounce delay (ms) for city geocoding search input. */
+const CITY_SEARCH_DEBOUNCE_MS = 350;
 
 const locationStepSchema = householdSchema.pick({
   city_name: true,
@@ -32,42 +36,6 @@ const lifestyleStepSchema = householdSchema.pick({
   has_air_purifier: true,
   preferred_language: true,
 });
-
-const COMMUTE_OPTIONS = [
-  { value: 'walk', label: 'Walking' },
-  { value: 'cycle', label: 'Cycling' },
-  { value: 'public_transport', label: 'Public transport (metro / bus)' },
-  { value: 'two_wheeler', label: 'Two-wheeler' },
-  { value: 'car', label: 'Car / cab' },
-  { value: 'work_from_home', label: 'Mostly indoors / work from home' },
-];
-
-const COOKING_OPTIONS = [
-  { value: 'lpg', label: 'LPG cylinder' },
-  { value: 'png', label: 'Piped natural gas (PNG)' },
-  { value: 'induction', label: 'Electric / induction' },
-  { value: 'firewood_or_biomass', label: 'Firewood, coal, or biomass' },
-  { value: 'other', label: 'Other' },
-];
-
-const HEATING_OPTIONS = [
-  { value: 'none', label: 'No indoor heating needed' },
-  { value: 'electric', label: 'Electric heater' },
-  { value: 'gas', label: 'Gas heater' },
-  { value: 'biomass_or_coal', label: 'Wood, coal, or biomass' },
-];
-
-const HOME_OPTIONS = [
-  { value: 'apartment', label: 'Apartment / flat' },
-  { value: 'independent_house', label: 'Independent house' },
-  { value: 'other', label: 'Other' },
-];
-
-const LANGUAGE_OPTIONS = [
-  { value: 'en', label: 'English' },
-  { value: 'hi', label: 'हिन्दी (Hindi)' },
-  { value: 'kn', label: 'ಕನ್ನಡ (Kannada)' },
-];
 
 const STEP_TITLES = [
   'Step 1 of 3: Choose your location',
@@ -93,8 +61,23 @@ const INITIAL_FORM = {
   preferred_language: 'en',
 };
 
-function labelFor(options, value) {
-  return options.find((o) => o.value === value)?.label || value;
+function mapHouseholdToForm(hh) {
+  return {
+    city_name: hh.city_name || '',
+    country: hh.country || '',
+    latitude: hh.latitude ?? '',
+    longitude: hh.longitude ?? '',
+    timezone: hh.timezone || 'Asia/Kolkata',
+    has_children: Boolean(hh.has_children),
+    has_elderly: Boolean(hh.has_elderly),
+    has_breathing_sensitivity: Boolean(hh.has_breathing_sensitivity),
+    commute_mode: hh.commute_mode || 'public_transport',
+    cooking_fuel: hh.cooking_fuel || 'lpg',
+    heating_method: hh.heating_method || 'none',
+    home_type: hh.home_type || 'apartment',
+    has_air_purifier: Boolean(hh.has_air_purifier),
+    preferred_language: hh.preferred_language || 'en',
+  };
 }
 
 export default function Setup() {
@@ -103,14 +86,13 @@ export default function Setup() {
   const editId = searchParams.get('edit');
   const { households, createHousehold, updateHousehold } = useHousehold();
 
-  const [step, setStep] = useState(0); // 0,1,2 = 3 steps, 3 = review
+  const [step, setStep] = useState(0);
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [loadingEdit, setLoadingEdit] = useState(Boolean(editId));
 
-  // City search state
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -126,32 +108,14 @@ export default function Setup() {
     document.title = editId ? 'Edit Household — Saans' : 'Household Setup — Saans';
   }, [editId]);
 
-  // Load existing household when editing
   useEffect(() => {
-    if (!editId) {
-      return undefined;
-    }
+    if (!editId) return undefined;
 
     let cancelled = false;
     async function loadExisting() {
       const fromContext = households.find((h) => h.id === editId);
       if (fromContext) {
-        setForm({
-          city_name: fromContext.city_name || '',
-          country: fromContext.country || '',
-          latitude: fromContext.latitude ?? '',
-          longitude: fromContext.longitude ?? '',
-          timezone: fromContext.timezone || 'Asia/Kolkata',
-          has_children: Boolean(fromContext.has_children),
-          has_elderly: Boolean(fromContext.has_elderly),
-          has_breathing_sensitivity: Boolean(fromContext.has_breathing_sensitivity),
-          commute_mode: fromContext.commute_mode || 'public_transport',
-          cooking_fuel: fromContext.cooking_fuel || 'lpg',
-          heating_method: fromContext.heating_method || 'none',
-          home_type: fromContext.home_type || 'apartment',
-          has_air_purifier: Boolean(fromContext.has_air_purifier),
-          preferred_language: fromContext.preferred_language || 'en',
-        });
+        setForm(mapHouseholdToForm(fromContext));
         skipNextDebounceRef.current = true;
         setSearchQuery(fromContext.city_name || '');
         setLoadingEdit(false);
@@ -161,25 +125,9 @@ export default function Setup() {
       try {
         const res = await apiFetch(`/households/${editId}`);
         if (cancelled) return;
-        const hh = res.data;
-        setForm({
-          city_name: hh.city_name || '',
-          country: hh.country || '',
-          latitude: hh.latitude ?? '',
-          longitude: hh.longitude ?? '',
-          timezone: hh.timezone || 'Asia/Kolkata',
-          has_children: Boolean(hh.has_children),
-          has_elderly: Boolean(hh.has_elderly),
-          has_breathing_sensitivity: Boolean(hh.has_breathing_sensitivity),
-          commute_mode: hh.commute_mode || 'public_transport',
-          cooking_fuel: hh.cooking_fuel || 'lpg',
-          heating_method: hh.heating_method || 'none',
-          home_type: hh.home_type || 'apartment',
-          has_air_purifier: Boolean(hh.has_air_purifier),
-          preferred_language: hh.preferred_language || 'en',
-        });
+        setForm(mapHouseholdToForm(res.data));
         skipNextDebounceRef.current = true;
-        setSearchQuery(hh.city_name || '');
+        setSearchQuery(res.data.city_name || '');
       } catch (err) {
         if (!cancelled) {
           setSubmitError(err.message || 'Unable to load household for editing.');
@@ -195,7 +143,6 @@ export default function Setup() {
     };
   }, [editId, households]);
 
-  // Focus step heading on step change
   useEffect(() => {
     stepHeadingRef.current?.focus();
   }, [step]);
@@ -225,23 +172,24 @@ export default function Setup() {
     }
   };
 
-  // Debounced search (350ms)
   useEffect(() => {
     if (skipNextDebounceRef.current) {
       skipNextDebounceRef.current = false;
       return undefined;
     }
     const trimmed = searchQuery.trim();
-    if (trimmed.length < 2) {
-      return undefined;
-    }
+    if (trimmed.length < 2) return undefined;
 
     const timer = setTimeout(() => {
       runCitySearch(trimmed);
-    }, 350);
+    }, CITY_SEARCH_DEBOUNCE_MS);
 
     return () => clearTimeout(timer);
   }, [searchQuery]);
+
+  const updateField = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
 
   const handleSelectCity = (city) => {
     skipNextDebounceRef.current = true;
@@ -263,6 +211,16 @@ export default function Setup() {
     skipNextDebounceRef.current = true;
     setSearchQuery(cityName);
     runCitySearch(cityName);
+  };
+
+  const handleSearchChange = (e) => {
+    const val = e.target.value;
+    setSearchQuery(val);
+    if (val.trim().length < 2) {
+      setSearchResults([]);
+      setHasSearched(false);
+      setSearchError('');
+    }
   };
 
   const handleSearchKeyDown = (e) => {
@@ -309,13 +267,11 @@ export default function Setup() {
     }
 
     if (step === 1) {
-      const res = householdStepSchema.safeParse({
+      return householdStepSchema.safeParse({
         has_children: form.has_children,
         has_elderly: form.has_elderly,
         has_breathing_sensitivity: form.has_breathing_sensitivity,
-      });
-      if (!res.success) return false;
-      return true;
+      }).success;
     }
 
     if (step === 2) {
@@ -342,9 +298,7 @@ export default function Setup() {
   };
 
   const handleNext = () => {
-    if (validateCurrentStep()) {
-      setStep((prev) => Math.min(3, prev + 1));
-    }
+    if (validateCurrentStep()) setStep((prev) => Math.min(3, prev + 1));
   };
 
   const handleBack = () => {
@@ -355,10 +309,7 @@ export default function Setup() {
 
   const handleSubmit = async () => {
     setSubmitError('');
-    const parsed = householdSchema.safeParse({
-      ...form,
-      country: form.country || null,
-    });
+    const parsed = householdSchema.safeParse({ ...form, country: form.country || null });
     if (!parsed.success) {
       setSubmitError(parsed.error.issues[0]?.message || 'Please check your household details.');
       return;
@@ -410,278 +361,30 @@ export default function Setup() {
         </h1>
 
         {step === 0 && (
-          <div className={styles.stepBody}>
-            <div className={styles.quickPickGroup}>
-              <span className={styles.quickPickLabel}>Popular cities:</span>
-              <div className={styles.quickPickButtons}>
-                {POPULAR_CITIES.map((city) => (
-                  <Button
-                    key={city}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleQuickPick(city)}
-                  >
-                    {city}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className={styles.searchWrap}>
-              <Input
-                id="city-search-input"
-                label="Search your city"
-                placeholder="Type at least 2 characters (e.g. Delhi, Bengaluru)"
-                value={searchQuery}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSearchQuery(val);
-                  if (val.trim().length < 2) {
-                    setSearchResults([]);
-                    setHasSearched(false);
-                    setSearchError('');
-                  }
-                }}
-                onKeyDown={handleSearchKeyDown}
-                error={errors.city_name}
-                role="combobox"
-                aria-expanded={searchResults.length > 0}
-                aria-controls="city-search-listbox"
-                aria-autocomplete="list"
-                aria-activedescendant={
-                  activeOptionIdx >= 0 && searchResults[activeOptionIdx]
-                    ? `city-option-${activeOptionIdx}`
-                    : undefined
-                }
-              />
-
-              {searching && (
-                <>
-                  <p className={styles.searchStatus} role="status">
-                    Searching cities...
-                  </p>
-                  <SlowServerNotice show={isSearchSlow} />
-                </>
-              )}
-
-              {searchError && (
-                <p className={styles.searchError} role="alert">
-                  {searchError}
-                </p>
-              )}
-
-              {!searching && !searchError && hasSearched && searchResults.length === 0 && (
-                <p className={styles.searchStatus} role="status">
-                  No matching cities found. Try another spelling or a nearby major city.
-                </p>
-              )}
-
-              {searchResults.length > 0 && (
-                <ul
-                  id="city-search-listbox"
-                  role="listbox"
-                  aria-label="Matching cities"
-                  className={styles.listbox}
-                >
-                  {searchResults.map((city, idx) => {
-                    const isSelected = idx === activeOptionIdx;
-                    return (
-                      <li
-                        key={`${city.name}-${city.latitude}-${city.longitude}`}
-                        id={`city-option-${idx}`}
-                        role="option"
-                        aria-selected={isSelected}
-                        tabIndex={0}
-                        className={`${styles.option} ${isSelected ? styles['option--active'] : ''}`}
-                        onClick={() => handleSelectCity(city)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            handleSelectCity(city);
-                          }
-                        }}
-                      >
-                        <span className={styles.optionName}>{city.name}</span>
-                        <span className={styles.optionMeta}>
-                          {[city.admin1, city.country].filter(Boolean).join(', ')}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-
-            {form.city_name && form.latitude !== '' && (
-              <div className={styles.selectedCityBox} role="status">
-                <strong>Selected location:</strong> {form.city_name}
-                {form.country ? `, ${form.country}` : ''} ({Number(form.latitude).toFixed(2)},{' '}
-                {Number(form.longitude).toFixed(2)} · {form.timezone})
-              </div>
-            )}
-          </div>
+          <SetupLocationStep
+            form={form}
+            error={errors.city_name}
+            searchQuery={searchQuery}
+            onSearchChange={handleSearchChange}
+            onSearchKeyDown={handleSearchKeyDown}
+            searchResults={searchResults}
+            searching={searching}
+            isSearchSlow={isSearchSlow}
+            searchError={searchError}
+            hasSearched={hasSearched}
+            activeOptionIdx={activeOptionIdx}
+            onSelectCity={handleSelectCity}
+            onQuickPick={handleQuickPick}
+          />
         )}
 
-        {step === 1 && (
-          <div className={styles.stepBody}>
-            <p className={styles.stepDesc}>
-              Select everyone who regularly lives in your home so we can apply stricter safety
-              thresholds when needed.
-            </p>
-
-            <div className={styles.checkboxList}>
-              <label className={styles.checkboxItem}>
-                <input
-                  type="checkbox"
-                  checked={form.has_children}
-                  onChange={(e) => setForm((p) => ({ ...p, has_children: e.target.checked }))}
-                />
-                <span>Children (under 18)</span>
-              </label>
-
-              <label className={styles.checkboxItem}>
-                <input
-                  type="checkbox"
-                  checked={form.has_elderly}
-                  onChange={(e) => setForm((p) => ({ ...p, has_elderly: e.target.checked }))}
-                />
-                <span>Older adults (60+)</span>
-              </label>
-
-              <label className={styles.checkboxItem}>
-                <input
-                  type="checkbox"
-                  checked={form.has_breathing_sensitivity}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, has_breathing_sensitivity: e.target.checked }))
-                  }
-                />
-                <span>
-                  Anyone sensitive to polluted air (for example, with asthma or respiratory
-                  sensitivity)
-                </span>
-              </label>
-            </div>
-
-            <div className={styles.privacyNote} role="note">
-              <strong>Privacy note:</strong> We never store medical records, diagnoses, or your
-              exact street address.
-            </div>
-          </div>
-        )}
+        {step === 1 && <SetupHouseholdStep form={form} onChange={updateField} />}
 
         {step === 2 && (
-          <div className={styles.stepBody}>
-            <Select
-              id="commute-mode"
-              label="Primary commute mode"
-              options={COMMUTE_OPTIONS}
-              value={form.commute_mode}
-              onChange={(e) => setForm((p) => ({ ...p, commute_mode: e.target.value }))}
-              error={errors.commute_mode}
-            />
-
-            <Select
-              id="cooking-fuel"
-              label="Primary cooking fuel"
-              options={COOKING_OPTIONS}
-              value={form.cooking_fuel}
-              onChange={(e) => setForm((p) => ({ ...p, cooking_fuel: e.target.value }))}
-              error={errors.cooking_fuel}
-            />
-
-            <Select
-              id="heating-method"
-              label="Indoor heating method"
-              options={HEATING_OPTIONS}
-              value={form.heating_method}
-              onChange={(e) => setForm((p) => ({ ...p, heating_method: e.target.value }))}
-              error={errors.heating_method}
-            />
-
-            <Select
-              id="home-type"
-              label="Home type"
-              options={HOME_OPTIONS}
-              value={form.home_type}
-              onChange={(e) => setForm((p) => ({ ...p, home_type: e.target.value }))}
-              error={errors.home_type}
-            />
-
-            <label className={styles.checkboxItem}>
-              <input
-                type="checkbox"
-                checked={form.has_air_purifier}
-                onChange={(e) => setForm((p) => ({ ...p, has_air_purifier: e.target.checked }))}
-              />
-              <span>We have a HEPA air purifier at home</span>
-            </label>
-
-            <Select
-              id="preferred-language"
-              label="Preferred language for AI plans"
-              options={LANGUAGE_OPTIONS}
-              value={form.preferred_language}
-              onChange={(e) => setForm((p) => ({ ...p, preferred_language: e.target.value }))}
-              error={errors.preferred_language}
-            />
-          </div>
+          <SetupLifestyleStep form={form} errors={errors} onChange={updateField} />
         )}
 
-        {step === 3 && (
-          <div className={styles.stepBody}>
-            <dl className={styles.reviewList}>
-              <div className={styles.reviewRow}>
-                <dt>Location</dt>
-                <dd>
-                  {form.city_name}
-                  {form.country ? `, ${form.country}` : ''} ({form.timezone})
-                </dd>
-              </div>
-              <div className={styles.reviewRow}>
-                <dt>Household sensitivity</dt>
-                <dd>
-                  {[
-                    form.has_children && 'Children',
-                    form.has_elderly && 'Older adults (60+)',
-                    form.has_breathing_sensitivity && 'Breathing sensitivity',
-                  ]
-                    .filter(Boolean)
-                    .join(', ') || 'Standard household'}
-                </dd>
-              </div>
-              <div className={styles.reviewRow}>
-                <dt>Commute</dt>
-                <dd>{labelFor(COMMUTE_OPTIONS, form.commute_mode)}</dd>
-              </div>
-              <div className={styles.reviewRow}>
-                <dt>Cooking &amp; heating</dt>
-                <dd>
-                  {labelFor(COOKING_OPTIONS, form.cooking_fuel)} ·{' '}
-                  {labelFor(HEATING_OPTIONS, form.heating_method)}
-                </dd>
-              </div>
-              <div className={styles.reviewRow}>
-                <dt>Home &amp; purifier</dt>
-                <dd>
-                  {labelFor(HOME_OPTIONS, form.home_type)} ·{' '}
-                  {form.has_air_purifier ? 'Has purifier' : 'No purifier'}
-                </dd>
-              </div>
-              <div className={styles.reviewRow}>
-                <dt>Plan language</dt>
-                <dd>{labelFor(LANGUAGE_OPTIONS, form.preferred_language)}</dd>
-              </div>
-            </dl>
-
-            {submitError && (
-              <div className={styles.submitError} role="alert">
-                {submitError}
-              </div>
-            )}
-          </div>
-        )}
+        {step === 3 && <SetupReviewStep form={form} submitError={submitError} />}
 
         <div className={styles.actions}>
           {step > 0 ? (
@@ -698,7 +401,11 @@ export default function Setup() {
             </Button>
           ) : (
             <Button type="button" variant="accent" onClick={handleSubmit} disabled={submitting}>
-              {submitting ? 'Saving household...' : editId ? 'Save changes' : "Save & view today's air"}
+              {submitting
+                ? 'Saving household...'
+                : editId
+                  ? 'Save changes'
+                  : "Save & view today's air"}
             </Button>
           )}
         </div>

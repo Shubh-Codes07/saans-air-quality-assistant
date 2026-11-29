@@ -96,14 +96,31 @@ All endpoints require `Authorization: Bearer <supabase_access_token>` unless mar
 
 ```bash
 npm run lint      # ESLint across client & server (0 warnings)
+npm run typecheck # JSDoc / checkJs static checks via jsconfig.json
 npm test          # Vitest + Testing Library + Supertest + vitest-axe
 npm run coverage  # V8 coverage reports for client & server
 npm run build     # Vite production build
 ```
 
+CI (`.github/workflows/ci.yml`) automatically runs install, lint, typecheck, test, and build on every push and pull request using Node LTS.
+
 **Latest Verified Totals**:
-- **Client**: 9 test files, 33 tests passing (including `vitest-axe` automated accessibility checks on Landing, Setup, Today, Plan, and CommunityShare with 0 violations); **55.47% statements / 58.31% lines** overall (`PlanCategoryView.jsx` 100%, `RecommendationCard.jsx` 93.75%, `Impact.jsx` 92.1%).
-- **Server**: 12 test files, 51 tests passing (risk engine, catalog & selector, impact aggregator, AI client & merge guards, Open-Meteo service, households/plans/actions/shared APIs); **81.28% statements / 84.44% lines** overall (services **94.01% statements / 95.42% lines**).
+- **Client**: 14 test files, 45 tests passing (including 5 `vitest-axe` checks with 0 violations); **68.96% statements / 70.45% lines**.
+- **Server**: 12 test files, 52 tests passing; **84.72% statements / 86.91% lines** (services **94.01% statements / 95.42% lines**).
+
+---
+
+## Project Structure
+
+```text
+├── .github/workflows/ci.yml  # CI pipeline (lint, typecheck, test, build)
+├── .editorconfig             # Editor formatting rules matching Prettier
+├── jsconfig.json             # checkJs / JSDoc static typecheck config
+├── shared/                   # Shared Zod schemas, risk engine, catalog, selector, impact aggregator, JSDoc types
+├── client/                   # React + Vite frontend (pages/setup/*, pages/dashboard/components/*)
+├── server/                   # Express API backend (config/constants, lib/errors, routes/routeHelpers, services)
+└── supabase/migrations/      # Postgres schema & RLS migrations
+```
 
 ---
 

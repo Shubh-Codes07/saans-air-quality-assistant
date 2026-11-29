@@ -3,29 +3,11 @@ import request from 'supertest';
 import { app } from '../app.js';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { clearAirQualityCache } from '../services/airDataService.js';
-
-const HH_ID = '11111111-1111-4111-8111-111111111111';
-
-const sampleHousehold = {
-  id: HH_ID,
-  city_name: 'Bengaluru',
-  country: 'India',
-  latitude: 12.9716,
-  longitude: 77.5946,
-  timezone: 'Asia/Kolkata',
-  has_children: true,
-  has_elderly: false,
-  has_breathing_sensitivity: false,
-  commute_mode: 'public_transport',
-  cooking_fuel: 'lpg',
-  heating_method: 'none',
-  has_air_purifier: false,
-  home_type: 'apartment',
-  preferred_language: 'en',
-  share_token: 'abc123token',
-  created_at: '2026-11-28T00:00:00Z',
-  updated_at: '2026-11-28T00:00:00Z',
-};
+import {
+  SAMPLE_HOUSEHOLD_ID as HH_ID,
+  SAMPLE_HOUSEHOLD as sampleHousehold,
+  mockHouseholdLookupChain,
+} from './helpers/mockData.js';
 
 describe('Households API', () => {
   beforeEach(() => {
@@ -94,15 +76,7 @@ describe('Households API', () => {
   });
 
   it('returns 404 when accessing another user household (ownership isolation)', async () => {
-    vi.spyOn(supabaseAdmin, 'from').mockReturnValue({
-      select: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-          }),
-        }),
-      }),
-    });
+    vi.spyOn(supabaseAdmin, 'from').mockReturnValue(mockHouseholdLookupChain(null));
 
     const res = await request(app)
       .get(`/api/households/${HH_ID}`)

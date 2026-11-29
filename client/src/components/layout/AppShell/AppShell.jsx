@@ -4,9 +4,8 @@ import ThemeToggle from '../../ThemeToggle/ThemeToggle';
 import { SkipToContent, Button, Skeleton } from '../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useHousehold, MAX_HOUSEHOLDS } from '../../../context/HouseholdContext';
+import { isValidUuid } from '../../../lib/validation';
 import styles from './AppShell.module.css';
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function AppShell() {
   const { householdId } = useParams();
@@ -15,7 +14,7 @@ export default function AppShell() {
   const { households, loading, error, canAddHousehold, refreshHouseholds } = useHousehold();
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
-  if (!householdId || !UUID_REGEX.test(householdId)) {
+  if (!isValidUuid(householdId)) {
     return <Navigate to="/dashboard" replace />;
   }
 

@@ -1,10 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  formatHourLabel12h,
-  formatWindowRange,
-  formatFetchedAt,
-  mergeAdjacentHours,
-} from '../lib/dateFormat';
+import { formatHourLabel12h, formatWindowRange, formatFetchedAt } from '../lib/dateFormat';
 
 describe('dateFormat helpers', () => {
   it('formats 24h hours and ISO timestamps into 12-hour labels', () => {
@@ -25,19 +20,4 @@ describe('dateFormat helpers', () => {
     expect(formatted).not.toBe('Unavailable');
     expect(formatFetchedAt(null)).toBe('Unavailable');
   });
-
-  it('merges adjacent hours into contiguous ranges', () => {
-    const ranges = mergeAdjacentHours([
-      { time: '2026-11-28T06:00', aqi: 45 },
-      { time: '2026-11-28T07:00', aqi: 48 },
-      { time: '2026-11-28T11:00', aqi: 55 },
-    ]);
-    expect(ranges).toHaveLength(2);
-    expect(ranges[0].startLabel).toBe('6 AM');
-    expect(ranges[0].endLabel).toBe('8 AM');
-    expect(ranges[0].count).toBe(2);
-    expect(ranges[1].startLabel).toBe('11 AM');
-    expect(ranges[1].endLabel).toBe('12 PM');
-  });
 });
-

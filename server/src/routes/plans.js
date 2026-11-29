@@ -7,9 +7,9 @@ import { AI_PLAN_RATE_LIMIT } from '../config/constants.js';
 import { PREFERRED_LANGUAGES } from '../../../shared/householdSchemas.js';
 import { generateOrGetHouseholdPlan, getLocalPlanDate } from '../services/planService.js';
 import {
-  parseUuidOrRespond,
-  sendValidationError,
-  sendNotFound,
+  assertValidUuid,
+  createValidationError,
+  createNotFoundError,
   loadOwnedHousehold,
 } from './routeHelpers.js';
 
@@ -43,17 +43,16 @@ plansRouter.use(requireAuth);
  */
 plansRouter.post('/', aiPlanLimiter, async (req, res, next) => {
   try {
-    const householdId = parseUuidOrRespond(req.params.id, res);
-    if (!householdId) return undefined;
+    const householdId = assertValidUuid(req.params.id);
 
     const bodyCheck = planBodySchema.safeParse(req.body || {});
     if (!bodyCheck.success) {
-      return sendValidationError(res, bodyCheck.error);
+      return next(createValidationError(bodyCheck.error));
     }
 
     const household = await loadOwnedHousehold(householdId, req.user.id);
     if (!household) {
-      return sendNotFound(res);
+      return next(createNotFoundError());
     }
 
     const plan = await generateOrGetHouseholdPlan({
@@ -75,12 +74,11 @@ plansRouter.post('/', aiPlanLimiter, async (req, res, next) => {
  */
 plansRouter.get('/', async (req, res, next) => {
   try {
-    const householdId = parseUuidOrRespond(req.params.id, res);
-    if (!householdId) return undefined;
+    const householdId = assertValidUuid(req.params.id);
 
     const household = await loadOwnedHousehold(householdId, req.user.id);
     if (!household) {
-      return sendNotFound(res);
+      return next(createNotFoundError());
     }
 
     const langParam = req.query.language;

@@ -26,5 +26,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.js'],
     css: { modules: { classNameStrategy: 'non-scoped' } },
+    coverage: {
+      exclude: ['**/*.module.css', 'src/test/**'],
+    },
   },
 });

@@ -1,14 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../lib/api';
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isValidUuid } from '../lib/validation';
 
 /**
  * Shared hook to load, auto-generate, regenerate, and track completed actions
  * for a household's daily air quality plan.
  */
 export function useHouseholdPlan(householdId, { autoGenerate = true, initialLanguage = 'en' } = {}) {
-  const isValidId = Boolean(householdId && UUID_REGEX.test(householdId));
+  const isValidId = isValidUuid(householdId);
   const [language, setLanguage] = useState(initialLanguage);
   const [plan, setPlan] = useState(null);
   const [completedToday, setCompletedToday] = useState([]);

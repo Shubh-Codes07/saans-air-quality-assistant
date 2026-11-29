@@ -113,5 +113,50 @@ describe('Setup Wizard', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/Geocoding unavailable/i);
   });
+
+  it('supports edit mode (?edit=:id) and displays submit error if saving fails', async () => {
+    vi.spyOn(HouseholdContextModule, 'useHousehold').mockReturnValue({
+      households: [
+        {
+          id: 'hh-edit-1',
+          city_name: 'Bengaluru',
+          country: 'India',
+          latitude: 12.9716,
+          longitude: 77.5946,
+          timezone: 'Asia/Kolkata',
+          has_children: true,
+          has_elderly: false,
+          has_breathing_sensitivity: false,
+          commute_mode: 'public_transport',
+          cooking_fuel: 'lpg',
+          heating_method: 'none',
+          home_type: 'apartment',
+          has_air_purifier: false,
+          preferred_language: 'en',
+        },
+      ],
+      loading: false,
+      error: null,
+      canAddHousehold: true,
+      createHousehold: mockCreateHousehold,
+      updateHousehold: mockUpdateHousehold.mockRejectedValue(new Error('Update failed on server')),
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/setup?edit=hh-edit-1']}>
+        <Setup />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText(/Bengaluru, India/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Save changes/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Update failed on server/i);
+    expect(mockUpdateHousehold).toHaveBeenCalledWith('hh-edit-1', expect.any(Object));
+  });
 });
 

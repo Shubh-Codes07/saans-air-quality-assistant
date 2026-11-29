@@ -11,18 +11,6 @@ const VALID_HH_ID = '11111111-1111-4111-8111-111111111111';
 describe('Impact Page & Public Community Page', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    Object.defineProperty(window, 'matchMedia', {
-      writable: true,
-      value: vi.fn().mockImplementation((query) => ({
-        matches: false,
-        media: query,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })),
-    });
   });
 
   it('Impact page shows friendly empty state linking to Plan when nothing is done', async () => {
