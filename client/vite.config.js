@@ -28,6 +28,12 @@ export default defineConfig({
     css: { modules: { classNameStrategy: 'non-scoped' } },
     coverage: {
       exclude: ['**/*.module.css', 'src/test/**'],
+      thresholds: {
+        lines: 82,
+        statements: 81,
+        functions: 82,
+        branches: 69,
+      },
     },
   },
 });

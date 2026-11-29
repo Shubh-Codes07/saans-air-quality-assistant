@@ -5,6 +5,7 @@ import rateLimit from 'express-rate-limit';
 import { env } from './config/env.js';
 import { GLOBAL_RATE_LIMIT } from './config/constants.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { requestIdMiddleware } from './middleware/requestId.js';
 import { geoRouter } from './routes/geo.js';
 import { householdsRouter } from './routes/households.js';
 import { sharedRouter } from './routes/shared.js';
@@ -14,6 +15,9 @@ export const app = express();
 // Trust reverse proxy (e.g. Vercel, Railway, Render, Nginx) so rate limiting works accurately behind proxies
 app.set('trust proxy', 1);
 
+// Correlation ID on every request/response
+app.use(requestIdMiddleware);
+
 // Security headers
 app.use(helmet());
 
@@ -21,16 +25,20 @@ app.use(helmet());
 const allowedOrigins = (env.CORS_ORIGIN || 'http://localhost:5173')
   .split(',')
   .map((o) => o.trim())
-  .filter(Boolean);
+  .filter((o) => Boolean(o) && !(env.NODE_ENV === 'production' && o === '*'));
 
 app.use(
   cors({
     origin: (origin, callback) => {
       // Allow requests with no origin (like mobile apps, curl, Supertest)
-      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+      if (!origin || allowedOrigins.includes(origin) || (env.NODE_ENV !== 'production' && allowedOrigins.includes('*'))) {
         return callback(null, true);
       }
-      return callback(new Error(`CORS blocked for origin: ${origin}`));
+      const corsErr = new Error(`CORS blocked for origin: ${origin}`);
+      corsErr.statusCode = 403;
+      corsErr.code = 'CORS_FORBIDDEN';
+      corsErr.isOperational = true;
+      return callback(corsErr);
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -39,8 +47,8 @@ app.use(
 );
 
 // Body parser with strict size limit
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
 // Global rate limiting
 const limiter = rateLimit({

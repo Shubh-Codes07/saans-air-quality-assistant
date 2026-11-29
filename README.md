@@ -62,9 +62,11 @@ flowchart LR
 - **Privacy & Security**:
   - Stores only city, coordinates, and coarse household flags (no exact street address, no medical records).
   - Service role key and Gemini API key are strictly server-only.
-  - `helmet`, strict `CORS_ORIGIN`, Zod input validation, and rate limiting (`aiPlanLimiter` keyed by user ID + IP).
+  - `helmet`, strict `CORS_ORIGIN` (wildcards `*` ignored in production), `100kb` JSON/urlencoded body limit, `X-Request-Id` request correlation, Zod input validation, and rate limiting (`aiPlanLimiter` keyed by user ID + IP).
+  - `client/vercel.json` sets `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-Frame-Options: DENY`, `Permissions-Policy`, `Strict-Transport-Security`, and `Content-Security-Policy-Report-Only`. CSP is deployed in `Report-Only` mode first so any third-party Supabase/API/font host issues appear in browser DevTools without breaking live users; once verified in production, rename the header key to `Content-Security-Policy` to enforce it.
   - Row Level Security (RLS) on `aq_households`, `aq_plans`, and `aq_actions`; 3-household cap per user.
   - Public `/api/shared/:shareToken` uses 48-char cryptographic tokens and returns strictly whitelisted city & standard-household fields.
+  - See [SECURITY.md](SECURITY.md) for vulnerability reporting and security design details.
 
 ---
 
@@ -102,11 +104,15 @@ npm run coverage  # V8 coverage reports for client & server
 npm run build     # Vite production build
 ```
 
-CI (`.github/workflows/ci.yml`) automatically runs install, lint, typecheck, test, and build on every push and pull request using Node LTS.
+CI (`.github/workflows/ci.yml`) automatically runs install, lint, typecheck, test, build, and `npm audit --omit=dev --audit-level=high` on every push and pull request using Node LTS. Dependabot (`.github/dependabot.yml`) keeps npm and GitHub Actions dependencies up to date weekly.
 
-**Latest Verified Totals**:
-- **Client**: 14 test files, 45 tests passing (including 5 `vitest-axe` checks with 0 violations); **68.96% statements / 70.45% lines**.
-- **Server**: 12 test files, 52 tests passing; **84.72% statements / 86.91% lines** (services **94.01% statements / 95.42% lines**).
+Test suites cover:
+- **Security & API guardrails** (`server/src/test/security.test.js`): IDOR 404 isolation across all household-scoped endpoints, public share token privacy whitelist, rate limiting (`429`), oversized body rejection (`413`), CORS enforcement (`403`), `X-Request-Id` headers, and Zod validation.
+- **Client contexts, hooks & user flows**: `AuthContext`, `HouseholdContext`, `useHouseholdPlan`, `useTheme`, component branch tests, accessibility (`vitest-axe`), and an end-to-end mocked user flow (`Setup` → `Today` → `Plan` → `Impact`).
+
+**Latest Verified Totals** (enforced via V8 coverage thresholds in `client/vite.config.js` and `server/vitest.config.js`):
+- **Client**: 19 test files, 61 tests passing (including 5 `vitest-axe` checks with 0 violations); **86.47% statements / 87.84% lines** (thresholds: 81% stmts / 82% lines).
+- **Server**: 13 test files, 61 tests passing; **89.41% statements / 91.68% lines** (services **94.01% statements / 95.42% lines**; thresholds: 84% stmts / 86% lines).
 
 ---
 

@@ -5,13 +5,24 @@ import { env } from '../config/env.js';
  * Formats errors consistently, sanitizes responses in production, and prevents leaking sensitive stack traces.
  */
 export function errorHandler(err, req, res, _next) {
-  const statusCode = err.statusCode || (res.statusCode !== 200 ? res.statusCode : 500);
+  const isPayloadTooLarge = err.type === 'entity.too.large' || err.statusCode === 413 || err.status === 413;
+  const statusCode = isPayloadTooLarge
+    ? 413
+    : err.statusCode || (res.statusCode !== 200 ? res.statusCode : 500);
+
+  const isOperational = Boolean(err.isOperational || isPayloadTooLarge);
+  const message = isPayloadTooLarge
+    ? 'Request payload exceeds the 100kb limit.'
+    : isOperational
+      ? err.message
+      : 'An unexpected error occurred. Please try again.';
+  const code = isPayloadTooLarge ? 'PAYLOAD_TOO_LARGE' : err.code || 'INTERNAL_ERROR';
 
   const errorResponse = {
     success: false,
     error: {
-      message: err.isOperational ? err.message : 'An unexpected error occurred. Please try again.',
-      code: err.code || 'INTERNAL_ERROR',
+      message,
+      code,
       ...(err.isOperational && err.issues && { issues: err.issues }),
       ...(env.NODE_ENV === 'development' && {
         detail: err.message,
@@ -21,7 +32,8 @@ export function errorHandler(err, req, res, _next) {
   };
 
   if (statusCode >= 500) {
-    console.error(`[ERROR] ${req.method} ${req.originalUrl}:`, err);
+    const reqTag = req.id ? ` [reqId=${req.id}]` : '';
+    console.error(`[ERROR]${reqTag} ${req.method} ${req.originalUrl}:`, err);
   }
 
   res.status(statusCode).json(errorResponse);

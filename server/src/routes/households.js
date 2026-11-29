@@ -181,6 +181,16 @@ householdsRouter.patch('/:id', async (req, res, next) => {
     const householdId = parseUuidOrRespond(req.params.id, res);
     if (!householdId) return undefined;
 
+    if (!req.body || typeof req.body !== 'object' || Object.keys(req.body).length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: 'No valid fields provided for update',
+          code: 'VALIDATION_ERROR',
+        },
+      });
+    }
+
     const parsed = householdUpdateSchema.safeParse(req.body);
     if (!parsed.success) {
       return sendValidationError(res, parsed.error);

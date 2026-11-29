@@ -22,6 +22,11 @@ jobs:
           npm --prefix client ci
           npm --prefix server ci
 
+      - name: Audit production dependencies
+        run: |
+          npm --prefix client audit --omit=dev --audit-level=high
+          npm --prefix server audit --omit=dev --audit-level=high
+
       - name: Lint
         run: npm run lint
 
